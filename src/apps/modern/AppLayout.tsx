@@ -12,6 +12,7 @@ import { useApi } from 'hooks/useApi';
 
 import AppToolbar from './components/AppToolbar';
 import AppDrawer, { isDrawerPath } from './components/drawers/AppDrawer';
+import GroupBanner from './features/syncPlay/components/GroupBanner';
 import LibraryToolbar from './features/libraries/components/LibraryToolbar';
 import { LibraryProvider } from './features/libraries/hooks/useLibrary';
 import { isLibraryPath } from './features/libraries/utils/path';
@@ -61,6 +62,8 @@ export const Component = () => {
                         )
                     }
                 </StrictMode>
+
+                <GroupBanner />
 
                 <Box
                     component='main'

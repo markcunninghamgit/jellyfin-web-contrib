@@ -9,6 +9,9 @@ import SyncPlayNoActivePlayer from './ui/players/NoActivePlayer';
 import SyncPlayHtmlVideoPlayer from './ui/players/HtmlVideoPlayer';
 import SyncPlayHtmlAudioPlayer from './ui/players/HtmlAudioPlayer';
 
+// Self-installs the persistent group banner (legacy layout).
+import './ui/groupBanner';
+
 class SyncPlayPlugin implements Plugin {
     name: string;
     id: string;

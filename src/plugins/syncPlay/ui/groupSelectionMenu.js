@@ -52,12 +52,21 @@ class GroupSelectionMenu {
         apiClient.getSyncPlayGroups().then(function (response) {
             response.json().then(function (groups) {
                 const menuItems = groups.map(function (group) {
+                    const media = group.PlayingItemName ?
+                        `${group.PlayingItemName} (${Helper.formatTicks(group.CurrentPositionTicks)})` :
+                        globalize.translate('LabelSyncPlayNoMedia');
+                    const summary = [
+                        Helper.formatGroupState(group.State),
+                        media,
+                        ...Helper.formatGroupMembers(group)
+                    ].join(' • ');
+
                     return {
                         name: group.GroupName,
                         icon: 'person',
                         id: group.GroupId,
                         selected: false,
-                        secondaryText: Helper.formatGroupMembers(group).join(', ')
+                        secondaryText: summary
                     };
                 });
 

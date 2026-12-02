@@ -5,6 +5,7 @@
 
 import Events from '../../../utils/events.ts';
 import { getItems } from '../../../utils/jellyfin-apiclient/getItems.ts';
+import globalize from '../../../lib/globalize';
 
 /**
  * Constants
@@ -29,6 +30,43 @@ export function formatGroupMembers(groupInfo) {
     }
 
     return groupInfo?.Participants || [];
+}
+
+/**
+ * Formats a playback position in ticks as H:MM:SS or M:SS.
+ * @param {number} ticks The position, in ticks.
+ * @returns {string} The formatted position.
+ */
+export function formatTicks(ticks) {
+    if (!Number.isFinite(ticks) || ticks < 0) {
+        return '0:00';
+    }
+
+    const totalSeconds = Math.floor(ticks / TicksPerMillisecond / 1000);
+    const hours = Math.floor(totalSeconds / 3600);
+    const minutes = Math.floor((totalSeconds % 3600) / 60);
+    const seconds = totalSeconds % 60;
+    const paddedSeconds = String(seconds).padStart(2, '0');
+
+    if (hours > 0) {
+        return `${hours}:${String(minutes).padStart(2, '0')}:${paddedSeconds}`;
+    }
+
+    return `${minutes}:${paddedSeconds}`;
+}
+
+/**
+ * Localizes a group state name (Idle, Waiting, Playing, Paused).
+ * @param {string} state The group state.
+ * @returns {string} The localized state name.
+ */
+export function formatGroupState(state) {
+    switch (state) {
+        case 'Playing': return globalize.translate('LabelSyncPlayStatePlaying');
+        case 'Paused': return globalize.translate('LabelSyncPlayStatePaused');
+        case 'Waiting': return globalize.translate('LabelSyncPlayStateWaiting');
+        default: return globalize.translate('LabelSyncPlayStateIdle');
+    }
 }
 
 /**

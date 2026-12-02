@@ -21,7 +21,32 @@ export interface GroupMemberDto {
 export type ExtendedGroupInfoDto = GroupInfoDto & {
     IsMember?: boolean;
     Members?: GroupMemberDto[];
+    CreatedAt?: string;
+    PlayingItemId?: string;
+    PlayingItemName?: string;
+    CurrentPositionTicks?: number;
 };
+
+/**
+ * Formats a playback position in ticks as H:MM:SS or M:SS.
+ */
+export function formatTicks(ticks: number | undefined): string {
+    if (!Number.isFinite(ticks) || ticks! < 0) {
+        return '0:00';
+    }
+
+    const totalSeconds = Math.floor(ticks! / 10000000);
+    const hours = Math.floor(totalSeconds / 3600);
+    const minutes = Math.floor((totalSeconds % 3600) / 60);
+    const seconds = totalSeconds % 60;
+    const paddedSeconds = String(seconds).padStart(2, '0');
+
+    if (hours > 0) {
+        return `${hours}:${String(minutes).padStart(2, '0')}:${paddedSeconds}`;
+    }
+
+    return `${minutes}:${paddedSeconds}`;
+}
 
 /**
  * Formats group members as user@device labels, marking the requesting

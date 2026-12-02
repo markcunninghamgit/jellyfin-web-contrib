@@ -1,14 +1,15 @@
-import type { GroupInfoDto } from '@jellyfin/sdk/lib/generated-client/models/group-info-dto';
 import type { SvgIconComponent } from '@mui/icons-material';
 import AvatarGroup from '@mui/material/AvatarGroup';
 import Box from '@mui/material/Box';
 import IconButton from '@mui/material/IconButton';
 import Stack from '@mui/material/Stack';
 import Tooltip from '@mui/material/Tooltip';
+import Typography from '@mui/material/Typography';
 import React, { type FC } from 'react';
 
 import UserAvatar from 'components/UserAvatar';
 import { useUsers } from 'hooks/useUsers';
+import { formatGroupMembers, type ExtendedGroupInfoDto } from 'types/syncPlay';
 
 interface ButtonProps {
     onClick: () => void
@@ -17,7 +18,7 @@ interface ButtonProps {
 }
 
 interface SyncPlayGroupListItemProps {
-    group: GroupInfoDto
+    group: ExtendedGroupInfoDto
     button: ButtonProps
 }
 
@@ -73,6 +74,13 @@ const SyncPlayGroupListItem: FC<SyncPlayGroupListItemProps> = ({
                     </IconButton>
                 </Tooltip>
             </Stack>
+            <Typography
+                variant='body2'
+                color='text.secondary'
+                noWrap
+            >
+                {formatGroupMembers(currentGroup).join(', ')}
+            </Typography>
         </Stack>
     );
 };

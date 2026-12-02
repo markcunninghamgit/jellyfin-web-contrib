@@ -6,6 +6,7 @@ import loading from '../../../components/loading/loading';
 import toast from '../../../components/toast/toast';
 import actionsheet from '../../../components/actionSheet/actionSheet';
 import prompt from '../../../components/prompt/prompt';
+import * as Helper from '../core/Helper';
 import globalize from '../../../lib/globalize';
 import playbackPermissionManager from './playbackPermissionManager';
 import { pluginManager } from '../../../components/pluginManager';
@@ -56,7 +57,7 @@ class GroupSelectionMenu {
                         icon: 'person',
                         id: group.GroupId,
                         selected: false,
-                        secondaryText: group.Participants.join(', ')
+                        secondaryText: Helper.formatGroupMembers(group).join(', ')
                     };
                 });
 
@@ -170,7 +171,7 @@ class GroupSelectionMenu {
 
         const menuOptions = {
             title: groupInfo.GroupName,
-            text: groupInfo.Participants.join(', '),
+            text: Helper.formatGroupMembers(groupInfo).join(', '),
             dialogClass: 'syncPlayGroupMenu',
             items: menuItems,
             positionTo: button,

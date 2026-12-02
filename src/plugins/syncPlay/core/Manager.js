@@ -200,6 +200,7 @@ class Manager {
                 } else {
                     this.groupInfo.Participants.push(cmd.Data);
                 }
+                this.scheduleGroupInfoRefresh();
                 Events.trigger(this, 'group-update', [{ ...this.groupInfo }]);
                 break;
             case 'UserLeft':
@@ -207,6 +208,7 @@ class Manager {
                 if (this.groupInfo.Participants) {
                     this.groupInfo.Participants = this.groupInfo.Participants.filter((user) => user !== cmd.Data);
                 }
+                this.scheduleGroupInfoRefresh();
                 Events.trigger(this, 'group-update', [{ ...this.groupInfo }]);
                 break;
             case 'GroupJoined':
@@ -395,6 +397,39 @@ class Manager {
             this._membershipAdopted = false;
             console.debug('[SyncPlay] membership check failed:', error);
         });
+    }
+
+    /**
+     * Re-fetches the group info from the server, debounced, to refresh the
+     * member list (user@device, buffering state) after membership changes.
+     */
+    scheduleGroupInfoRefresh() {
+        if (this._groupInfoRefreshTimer || !this.isSyncPlayEnabled()) {
+            return;
+        }
+
+        this._groupInfoRefreshTimer = setTimeout(() => {
+            this._groupInfoRefreshTimer = null;
+            if (!this.isSyncPlayEnabled() || !this.groupInfo) {
+                return;
+            }
+
+            this.getApiClient().getSyncPlayGroups().then(response => {
+                return response.json();
+            }).then(groups => {
+                if (!this.isSyncPlayEnabled() || !this.groupInfo) {
+                    return;
+                }
+
+                const fresh = groups.find(group => group.GroupId === this.groupInfo.GroupId);
+                if (fresh) {
+                    this.groupInfo = fresh;
+                    Events.trigger(this, 'group-update', [{ ...this.groupInfo }]);
+                }
+            }).catch(error => {
+                console.debug('[SyncPlay] group info refresh failed:', error);
+            });
+        }, 300);
     }
 
     /**

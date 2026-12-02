@@ -14,6 +14,24 @@ export const WaitForPlayerEventTimeout = 500; // milliseconds
 export const TicksPerMillisecond = 10000.0;
 
 /**
+ * Formats the member list of a group as user@device strings, marking the
+ * requesting session. Falls back to the plain participant list for servers
+ * that do not expose per-session members.
+ * @param {Object} groupInfo The group information.
+ * @returns {Array} The member labels.
+ */
+export function formatGroupMembers(groupInfo) {
+    if (groupInfo?.Members?.length) {
+        return groupInfo.Members.map(member => {
+            const device = member.DeviceName || '?';
+            return `${member.UserName}@${device}${member.IsSelf ? ' (you)' : ''}`;
+        });
+    }
+
+    return groupInfo?.Participants || [];
+}
+
+/**
  * Waits for an event to be triggered on an object. An optional timeout can specified after which the promise is rejected.
  * @param {Object} emitter Object on which to listen for events.
  * @param {string} eventType Event name to listen for.

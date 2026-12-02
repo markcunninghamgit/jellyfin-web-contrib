@@ -356,6 +356,48 @@ class Manager {
     }
 
     /**
+     * Checks whether this session already belongs to a group (e.g. after a page
+     * refresh) and re-joins it. The server flags the group with IsMember in the
+     * group listing; joining a group the session is already in is a restore
+     * operation server-side (no membership counter changes).
+     * @param {Object} apiClient The ApiClient.
+     */
+    adoptExistingMembership(apiClient) {
+        if (this.isSyncPlayEnabled()) {
+            return;
+        }
+
+        if (this._membershipAdopted) {
+            return;
+        }
+
+        this._membershipAdopted = true;
+
+        const client = apiClient || this.apiClient;
+        if (!client) {
+            this._membershipAdopted = false;
+            return;
+        }
+
+        console.debug('[SyncPlay] checking for an existing group membership.');
+        client.getSyncPlayGroups().then(response => {
+            return response.json();
+        }).then(groups => {
+            const ownGroup = groups.find(group => group.IsMember);
+            if (ownGroup) {
+                console.debug('[SyncPlay] adopting membership of group', ownGroup.GroupId, ownGroup.GroupName);
+                client.joinSyncPlayGroup({
+                    GroupId: ownGroup.GroupId
+                });
+            }
+        }).catch(error => {
+            // Not signed in yet, or SyncPlay not accessible; try again later.
+            this._membershipAdopted = false;
+            console.debug('[SyncPlay] membership check failed:', error);
+        });
+    }
+
+    /**
      * Enables SyncPlay.
      * @param {Object} apiClient The ApiClient.
      * @param {Object} groupInfo The joined group's info.

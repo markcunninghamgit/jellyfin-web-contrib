@@ -13,8 +13,9 @@ import ListItemText from '@mui/material/ListItemText';
 import ListSubheader from '@mui/material/ListSubheader';
 import Menu, { MenuProps } from '@mui/material/Menu';
 import MenuItem from '@mui/material/MenuItem';
-import React, { FC, useCallback } from 'react';
+import React, { FC, useCallback, useState } from 'react';
 
+import CreateGroupDialog from 'apps/modern/features/syncPlay/components/CreateGroupDialog';
 import SyncPlayGroupListItem from 'apps/modern/features/syncPlay/components/SyncPlayGroupListItem';
 import { useCreateSyncPlayGroup } from 'apps/modern/features/syncPlay/hooks/api/useCreateSyncPlayGroup';
 import { useJoinSyncPlayGroup } from 'apps/modern/features/syncPlay/hooks/api/useJoinSyncPlayGroup';
@@ -47,15 +48,23 @@ const SyncPlayMenu: FC<SyncPlayMenuProps> = ({
     const joinSyncPlayGroup = useJoinSyncPlayGroup();
     const leaveSyncPlayGroup = useLeaveSyncPlayGroup();
 
+    const [ createDialogOpen, setCreateDialogOpen ] = useState(false);
+
     const onGroupAddClick = useCallback(() => {
+        setCreateDialogOpen(true);
+    }, []);
+
+    const onCreateDialogClose = useCallback(() => {
+        setCreateDialogOpen(false);
+    }, []);
+
+    const onCreateDialogCreate = useCallback((groupName: string) => {
         createSyncPlayGroup.mutate({
             newGroupRequestDto: {
-                GroupName: globalize.translate('SyncPlayGroupDefaultTitle', user?.Name ?? '')
+                GroupName: groupName
             }
-        }, {
-            onSettled: onMenuClose
         });
-    }, [ createSyncPlayGroup, onMenuClose, user ]);
+    }, [ createSyncPlayGroup ]);
 
     const onGroupLeaveClick = useCallback(() => {
         leaveSyncPlayGroup.mutate(undefined, {
@@ -218,7 +227,7 @@ const SyncPlayMenu: FC<SyncPlayMenuProps> = ({
         )
     } : undefined;
 
-    return (
+    const menu = (
         <Menu
             anchorEl={anchorEl}
             anchorOrigin={{
@@ -239,6 +248,18 @@ const SyncPlayMenu: FC<SyncPlayMenuProps> = ({
         >
             {menuItems}
         </Menu>
+    );
+
+    return (
+        <>
+            {menu}
+            <CreateGroupDialog
+                open={createDialogOpen}
+                onClose={onCreateDialogClose}
+                onCreate={onCreateDialogCreate}
+                userName={user?.Name}
+            />
+        </>
     );
 };
 

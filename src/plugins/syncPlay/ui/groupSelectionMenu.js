@@ -5,6 +5,7 @@ import SyncPlaySettingsEditor from './settings/SettingsEditor';
 import loading from '../../../components/loading/loading';
 import toast from '../../../components/toast/toast';
 import actionsheet from '../../../components/actionSheet/actionSheet';
+import prompt from '../../../components/prompt/prompt';
 import globalize from '../../../lib/globalize';
 import playbackPermissionManager from './playbackPermissionManager';
 import { pluginManager } from '../../../components/pluginManager';
@@ -87,8 +88,18 @@ class GroupSelectionMenu {
 
                 actionsheet.show(menuOptions).then(function (id) {
                     if (id == 'new-group') {
-                        apiClient.createSyncPlayGroup({
-                            GroupName: globalize.translate('SyncPlayGroupDefaultTitle', user.localUser.Name)
+                        const defaultName = globalize.translate('SyncPlayGroupDefaultTitle', user.localUser.Name);
+                        prompt({
+                            title: globalize.translate('LabelSyncPlayNewGroup'),
+                            label: globalize.translate('LabelSyncPlayGroupName'),
+                            description: globalize.translate('LabelSyncPlayGroupNameDescription'),
+                            value: defaultName
+                        }).then((groupName) => {
+                            apiClient.createSyncPlayGroup({
+                                GroupName: groupName.trim() || defaultName
+                            });
+                        }).catch(() => {
+                            // Prompt cancelled, no group created.
                         });
                     } else if (id) {
                         apiClient.joinSyncPlayGroup({

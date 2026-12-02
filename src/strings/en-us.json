@@ -987,6 +987,8 @@
     "LabelSyncPlayJoinGroup": "Join group",
     "LabelSyncPlayLeaveGroup": "Leave group",
     "LabelSyncPlayLeaveGroupDescription": "Disable SyncPlay",
+    "LabelSyncPlayGroupName": "Group name",
+    "LabelSyncPlayGroupNameDescription": "Pick a name for the group. It is visible to everyone.",
     "LabelSyncPlayNewGroup": "New group",
     "LabelSyncPlayNewGroupDescription": "Create a new group",
     "LabelSyncPlayNoGroups": "No groups available",

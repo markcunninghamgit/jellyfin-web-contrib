@@ -42,11 +42,21 @@ class SyncPlayPlugin implements Plugin {
 
         // Start SyncPlay.
         const apiClient = ServerConnections.currentApiClient();
-        if (apiClient) SyncPlay.Manager.init(apiClient);
+        if (apiClient) {
+            SyncPlay.Manager.init(apiClient);
+            SyncPlay.Manager.adoptExistingMembership(apiClient);
+        }
 
         // FIXME: Multiple apiClients?
-        Events.on(ServerConnections, 'apiclientcreated', (_, newApiClient) => SyncPlay.Manager.init(newApiClient));
-        Events.on(ServerConnections, 'localusersignedin', () => SyncPlay.Manager.updateApiClient(ServerConnections.currentApiClient()));
+        Events.on(ServerConnections, 'apiclientcreated', (_, newApiClient) => {
+            SyncPlay.Manager.init(newApiClient);
+            SyncPlay.Manager.adoptExistingMembership(newApiClient);
+        });
+        Events.on(ServerConnections, 'localusersignedin', () => {
+            const currentApiClient = ServerConnections.currentApiClient();
+            SyncPlay.Manager.updateApiClient(currentApiClient);
+            if (currentApiClient) SyncPlay.Manager.adoptExistingMembership(currentApiClient);
+        });
         Events.on(ServerConnections, 'localusersignedout', () => SyncPlay.Manager.updateApiClient(ServerConnections.currentApiClient()));
     }
 }

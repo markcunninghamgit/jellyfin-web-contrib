@@ -1158,6 +1158,8 @@
     "LabelSyncPlayAccessCreateAndJoinGroups": "Allow user to create and join groups",
     "LabelSyncPlayLeaveGroupDescription": "Disable SyncPlay",
     "LabelSyncPlayLeaveGroup": "Leave group",
+    "LabelSyncPlayGroupName": "Group name",
+    "LabelSyncPlayGroupNameDescription": "Pick a name for the group. It is visible to everyone.",
     "LabelSyncPlayNewGroupDescription": "Create a new group",
     "LabelSyncPlayNewGroup": "New group",
     "LabelSyncPlaySyncMethod": "Sync method",

@@ -63,8 +63,10 @@ const SyncPlayMenu: FC<SyncPlayMenuProps> = ({
             newGroupRequestDto: {
                 GroupName: groupName
             }
+        }, {
+            onSettled: onMenuClose
         });
-    }, [ createSyncPlayGroup ]);
+    }, [ createSyncPlayGroup, onMenuClose ]);
 
     const onGroupLeaveClick = useCallback(() => {
         leaveSyncPlayGroup.mutate(undefined, {

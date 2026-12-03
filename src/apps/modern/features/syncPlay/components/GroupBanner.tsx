@@ -38,6 +38,17 @@ const GroupBanner: React.FC = () => {
         const onGroupUpdate = () => {
             const info = syncPlay.Manager.getGroupInfo() as ExtendedGroupInfoDto | null;
             setLiveState(info?.State);
+            // A page that loads while the group is already Waiting misses the
+            // state-change event; derive the waiting members from the group
+            // info's buffering flags so the strip still shows.
+            if (info?.State === 'Waiting' && info.Members?.length) {
+                const buffering = info.Members
+                    .filter(member => member.IsBuffering)
+                    .map(member => `${member.UserName}@${member.DeviceName || '?'}`);
+                setWaitingFor(buffering.length ? buffering : undefined);
+            } else {
+                setWaitingFor(undefined);
+            }
         };
 
         Events.on(syncPlay.Manager, 'group-state-change', onStateChange);

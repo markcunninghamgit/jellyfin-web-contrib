@@ -91,7 +91,9 @@ class GroupBanner {
      * @param {Array} waitingFor The members the group is waiting on.
      */
     updateWaiting(state, waitingFor) {
-        if (state !== 'Waiting' || !waitingFor || waitingFor.length === 0) {
+        // In the modern layout this banner never mounts; without the banner
+        // element there is nowhere to attach the waiting strip.
+        if (!this.bannerElement || state !== 'Waiting' || !waitingFor || waitingFor.length === 0) {
             this.hideWaiting();
             return;
         }

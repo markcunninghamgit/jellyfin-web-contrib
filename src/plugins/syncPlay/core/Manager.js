@@ -448,7 +448,9 @@ class Manager {
      * Checks whether this session already belongs to a group (e.g. after a page
      * refresh) and re-joins it. The server flags the group with IsMember in the
      * group listing; joining a group the session is already in is a restore
-     * operation server-side (no membership counter changes).
+     * operation server-side (no membership counter changes). If the refresh
+     * was slow enough that the server ended the old session, the last joined
+     * group is remembered locally and rejoined instead.
      * @param {Object} apiClient The ApiClient.
      */
     adoptExistingMembership(apiClient) {
@@ -477,6 +479,18 @@ class Manager {
                 console.debug('[SyncPlay] adopting membership of group', ownGroup.GroupId, ownGroup.GroupName);
                 client.joinSyncPlayGroup({
                     GroupId: ownGroup.GroupId
+                });
+                return;
+            }
+
+            // The old session may have ended during the reload; rejoin the
+            // remembered group instead, if it still exists.
+            const lastGroupId = localStorage.getItem('syncplay.lastGroupId');
+            const remembered = groups.find(group => group.GroupId === lastGroupId);
+            if (lastGroupId && remembered) {
+                console.debug('[SyncPlay] rejoining remembered group', remembered.GroupId, remembered.GroupName);
+                client.joinSyncPlayGroup({
+                    GroupId: remembered.GroupId
                 });
             }
         }).catch(error => {
@@ -539,6 +553,11 @@ class Manager {
         }
 
         this.groupInfo = groupInfo;
+        try {
+            localStorage.setItem('syncplay.lastGroupId', groupInfo.GroupId);
+        } catch (e) {
+            console.warn('[SyncPlay] could not remember group id:', e);
+        }
 
         this.syncPlayEnabledAt = groupInfo.LastUpdatedAt;
         this.playerWrapper.bindToPlayer();
@@ -567,6 +586,12 @@ class Manager {
      * @param {boolean} showMessage Display message.
      */
     disableSyncPlay(showMessage = false) {
+        try {
+            localStorage.removeItem('syncplay.lastGroupId');
+        } catch (e) {
+            console.warn('[SyncPlay] could not clear remembered group id:', e);
+        }
+
         this.syncPlayEnabledAt = null;
         this.syncPlayReady = false;
         this.followingGroupPlayback = true;

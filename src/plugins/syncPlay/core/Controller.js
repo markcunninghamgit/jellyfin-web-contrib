@@ -84,7 +84,34 @@ class Controller {
      */
     unpause() {
         const apiClient = this.manager.getApiClient();
-        apiClient.requestSyncPlayUnpause();
+        const playerWrapper = this.manager.getPlayerWrapper();
+
+        const groupUnpause = () => {
+            apiClient.requestSyncPlayUnpause();
+        };
+
+        const soloUnpause = () => {
+            playerWrapper.localUnpause();
+        };
+
+        if (this.manager.isSyncPlayEnabled()) {
+            const groupInfo = this.manager.getGroupInfo();
+            this._confirmGroupAction(
+                globalize.translate('LabelSyncPlayConfirmUnpauseTitle', groupInfo.GroupName),
+                globalize.translate('LabelSyncPlayConfirmUnpauseText'),
+                globalize.translate('LabelSyncPlayUnpauseForGroup'),
+                globalize.translate('LabelSyncPlayUnpauseForSelf')
+            ).then((choice) => {
+                if (choice === 'group') {
+                    groupUnpause();
+                } else if (choice === 'solo') {
+                    soloUnpause();
+                }
+            });
+            return;
+        }
+
+        groupUnpause();
     }
 
     /**
@@ -92,11 +119,37 @@ class Controller {
      */
     pause() {
         const apiClient = this.manager.getApiClient();
-        apiClient.requestSyncPlayPause();
-
-        // Pause locally as well, to give the user some little control.
         const playerWrapper = this.manager.getPlayerWrapper();
-        playerWrapper.localPause();
+
+        const groupPause = () => {
+            apiClient.requestSyncPlayPause();
+
+            // Pause locally as well, to give the user some little control.
+            playerWrapper.localPause();
+        };
+
+        const soloPause = () => {
+            playerWrapper.localPause();
+        };
+
+        if (this.manager.isSyncPlayEnabled()) {
+            const groupInfo = this.manager.getGroupInfo();
+            this._confirmGroupAction(
+                globalize.translate('LabelSyncPlayConfirmPauseTitle', groupInfo.GroupName),
+                globalize.translate('LabelSyncPlayConfirmPauseText'),
+                globalize.translate('LabelSyncPlayPauseForGroup'),
+                globalize.translate('LabelSyncPlayPauseForSelf')
+            ).then((choice) => {
+                if (choice === 'group') {
+                    groupPause();
+                } else if (choice === 'solo') {
+                    soloPause();
+                }
+            });
+            return;
+        }
+
+        groupPause();
     }
 
     /**

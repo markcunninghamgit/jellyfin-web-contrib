@@ -120,6 +120,21 @@ class Manager {
                 apiClient.joinSyncPlayGroup({
                     GroupId: ownGroup.GroupId
                 });
+            } else if (groupInfo) {
+                // The websocket drop ends the session server-side, which also
+                // removes it from the group: no IsMember group will be listed.
+                // If the group still exists, rejoin it to transparently recover
+                // the membership; only give up when the group itself is gone.
+                const remembered = groups.find(group => group.GroupId === groupInfo.GroupId);
+                if (remembered) {
+                    console.debug('[SyncPlay] rejoining group after session drop', remembered.GroupId);
+                    apiClient.joinSyncPlayGroup({
+                        GroupId: remembered.GroupId
+                    });
+                } else {
+                    console.warn('[SyncPlay] group is gone.');
+                    this.disableSyncPlay(true);
+                }
             } else {
                 console.warn('[SyncPlay] no longer a member of any group.');
                 this.disableSyncPlay(true);
@@ -314,10 +329,14 @@ class Manager {
                 this.groupInfo = cmd.Data;
                 Events.trigger(this, 'group-update', [ cmd.Data ]);
                 break;
-            case 'StateUpdate':
+            case 'StateUpdate': {
                 console.debug('[SyncPlay] state update:', cmd.Data.State, cmd.Data.Reason, cmd.Data.WaitingFor);
-                Events.trigger(this, 'group-state-update', [cmd.Data.State, cmd.Data.Reason, cmd.Data.WaitingFor]);
+                Events.trigger(this, 'group-state-update', [cmd.Data.State, cmd.Data.Reason]);
+                // The banners listen for this one and use the waiting list to
+                // tell a sync auto-pause apart from a user pause.
+                Events.trigger(this, 'group-state-change', [cmd.Data.State, cmd.Data.Reason, cmd.Data.WaitingFor ?? []]);
                 break;
+            }
             case 'GroupDoesNotExist':
                 toast(globalize.translate('MessageSyncPlayGroupDoesNotExist'));
                 break;
@@ -383,21 +402,6 @@ class Manager {
         console.log(`SyncPlay will ${cmd.Command} at ${cmd.When} (in ${cmd.When.getTime() - Date.now()} ms)${cmd.PositionTicks ? '' : ' from ' + cmd.PositionTicks}.`);
 
         this.playbackCore.applyCommand(cmd);
-    }
-
-    /**
-     * Handles a group state change.
-     * @param {Object|null} update The group state update.
-     */
-    processStateChange(update) {
-        if (update === null || update.State === null || update.Reason === null) return;
-
-        if (!this.isSyncPlayEnabled()) {
-            console.debug('SyncPlay processStateChange: SyncPlay not enabled, ignoring group state update.', update);
-            return;
-        }
-
-        Events.trigger(this, 'group-state-change', [update.State, update.Reason]);
     }
 
     /**
@@ -474,11 +478,29 @@ class Manager {
         client.getSyncPlayGroups().then(response => {
             return response.json();
         }).then(groups => {
+            // The GroupJoined update is broadcast over the websocket, which may
+            // not be connected yet this early in the page load. After the join
+            // request resolves, adopt the membership directly from the group
+            // info at hand if the broadcast has not done so already.
+            const adoptAfterJoin = (groupInfo) => {
+                if (this.isSyncPlayEnabled()) {
+                    return;
+                }
+
+                console.debug('[SyncPlay] adopting membership of group', groupInfo.GroupId, groupInfo.GroupName);
+                this.enableSyncPlay(client, {
+                    ...groupInfo,
+                    LastUpdatedAt: new Date(groupInfo.LastUpdatedAt)
+                }, false);
+            };
+
             const ownGroup = groups.find(group => group.IsMember);
             if (ownGroup) {
                 console.debug('[SyncPlay] adopting membership of group', ownGroup.GroupId, ownGroup.GroupName);
                 client.joinSyncPlayGroup({
                     GroupId: ownGroup.GroupId
+                }).then(() => adoptAfterJoin(ownGroup)).catch(error => {
+                    console.warn('[SyncPlay] could not rejoin group:', error);
                 });
                 return;
             }
@@ -491,6 +513,8 @@ class Manager {
                 console.debug('[SyncPlay] rejoining remembered group', remembered.GroupId, remembered.GroupName);
                 client.joinSyncPlayGroup({
                     GroupId: remembered.GroupId
+                }).then(() => adoptAfterJoin(remembered)).catch(error => {
+                    console.warn('[SyncPlay] could not rejoin remembered group:', error);
                 });
             }
         }).catch(error => {

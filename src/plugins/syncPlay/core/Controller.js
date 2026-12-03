@@ -4,14 +4,21 @@
  */
 
 import * as Helper from './Helper';
+import { getSetting } from './Settings';
 import actionsheet from '../../../components/actionSheet/actionSheet';
 import globalize from '../../../lib/globalize';
+import { toFloat } from '../../../utils/string.ts';
 
 /**
- * Seeks smaller than this are considered personal nudges and are applied to
- * the group without confirmation, like the stock client. Bigger asks.
+ * Seeks smaller than the configured threshold are considered personal nudges
+ * and are applied to the group without confirmation. Bigger asks. The
+ * threshold is a SyncPlay setting ('confirmSeekThreshold', in seconds,
+ * default 30); 0 disables the confirmation entirely.
  */
-const BigSeekThresholdTicks = 30 * Helper.TicksPerMillisecond * 1000;
+function getBigSeekThresholdTicks() {
+    const thresholdSeconds = toFloat(getSetting('confirmSeekThreshold'), 30.0);
+    return thresholdSeconds * Helper.TicksPerMillisecond * 1000;
+}
 
 /**
  * Class that exposes SyncPlay calls to external modules.
@@ -114,7 +121,7 @@ class Controller {
         const playerWrapper = this.manager.getPlayerWrapper();
         const currentPositionTicks = (playerWrapper.currentTime() || 0) * Helper.TicksPerMillisecond;
         const deltaTicks = Math.abs(positionTicks - currentPositionTicks);
-        if (this.manager.isSyncPlayEnabled() && deltaTicks >= BigSeekThresholdTicks) {
+        if (this.manager.isSyncPlayEnabled() && deltaTicks >= getBigSeekThresholdTicks() && deltaTicks > 0) {
             const groupInfo = this.manager.getGroupInfo();
             this._confirmGroupAction(
                 globalize.translate('LabelSyncPlayConfirmSeekTitle', groupInfo.GroupName),

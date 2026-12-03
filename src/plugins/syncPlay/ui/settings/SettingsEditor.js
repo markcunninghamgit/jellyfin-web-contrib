@@ -4,13 +4,14 @@
  */
 import { PluginType } from 'constants/pluginType';
 
-import { setSetting } from '../../core/Settings';
+import { getSetting, setSetting } from '../../core/Settings';
 import dialogHelper from '../../../../components/dialogHelper/dialogHelper';
 import layoutManager from '../../../../components/layoutManager';
 import { pluginManager } from '../../../../components/pluginManager';
 import loading from '../../../../components/loading/loading';
 import toast from '../../../../components/toast/toast';
 import globalize from '../../../../lib/globalize';
+import { toFloat } from '../../../../utils/string.ts';
 import Events from '../../../../utils/events.ts';
 
 import 'material-design-icons-iconfont';
@@ -97,6 +98,7 @@ class SettingsEditor {
     async initEditor() {
         const { context } = this;
 
+        context.querySelector('#txtConfirmSeekThreshold').value = toFloat(getSetting('confirmSeekThreshold'), 30.0);
         context.querySelector('#txtExtraTimeOffset').value = this.SyncPlay?.Manager.timeSyncCore.extraTimeOffset;
         context.querySelector('#chkSyncCorrection').checked = this.SyncPlay?.Manager.playbackCore.enableSyncCorrection;
         context.querySelector('#txtMinDelaySpeedToSync').value = this.SyncPlay?.Manager.playbackCore.minDelaySpeedToSync;
@@ -123,6 +125,7 @@ class SettingsEditor {
     async saveToAppSettings() {
         const { context } = this;
 
+        const confirmSeekThreshold = context.querySelector('#txtConfirmSeekThreshold').value;
         const extraTimeOffset = context.querySelector('#txtExtraTimeOffset').value;
         const syncCorrection = context.querySelector('#chkSyncCorrection').checked;
         const minDelaySpeedToSync = context.querySelector('#txtMinDelaySpeedToSync').value;
@@ -132,6 +135,7 @@ class SettingsEditor {
         const useSpeedToSync = context.querySelector('#chkSpeedToSync').checked;
         const useSkipToSync = context.querySelector('#chkSkipToSync').checked;
 
+        setSetting('confirmSeekThreshold', confirmSeekThreshold);
         setSetting('extraTimeOffset', extraTimeOffset);
         setSetting('enableSyncCorrection', syncCorrection);
         setSetting('minDelaySpeedToSync', minDelaySpeedToSync);

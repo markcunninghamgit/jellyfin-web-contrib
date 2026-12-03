@@ -10,6 +10,13 @@
         <form style="margin: auto;">
             <h2 class="sectionTitle">${HeaderSyncPlayPlaybackSettings}</h2>
 
+            <!-- Confirm Seek Threshold -->
+            <div class="inputContainer inputContainer-withDescription">
+                <input type="number" is="emby-input" id="txtConfirmSeekThreshold" pattern="[0-9]*"
+                    label="${LabelSyncPlaySettingsConfirmSeekThreshold}" min="0"/>
+                <div class="fieldDescription">${LabelSyncPlaySettingsConfirmSeekThresholdHelp}</div>
+            </div>
+
             <!-- Sync Correction Setting -->
             <div class="checkboxContainer checkboxContainer-withDescription">
                 <label>

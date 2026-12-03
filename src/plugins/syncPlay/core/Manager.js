@@ -292,6 +292,8 @@ class Manager {
                 break;
             case 'PlayQueue':
                 this.queueCore.updatePlayQueue(apiClient, cmd.Data);
+                // The playing item (banner media line) changed with the queue.
+                this.scheduleGroupInfoRefresh();
                 break;
             case 'UserJoined':
                 toast(globalize.translate('MessageSyncPlayUserJoined', cmd.Data));
@@ -335,6 +337,9 @@ class Manager {
                 // The banners listen for this one and use the waiting list to
                 // tell a sync auto-pause apart from a user pause.
                 Events.trigger(this, 'group-state-change', [cmd.Data.State, cmd.Data.Reason, cmd.Data.WaitingFor ?? []]);
+                // Refresh the group info (media line, member states) after a
+                // state transition; the debounced fetch is cheap.
+                this.scheduleGroupInfoRefresh();
                 break;
             }
             case 'GroupDoesNotExist':

@@ -59,6 +59,11 @@ class Manager {
         this.queueCore.init(this);
         this.controller.init(this);
 
+        // Watch for a silent SyncPlay channel: if heartbeats and other
+        // messages stop arriving, assume the websocket died and rejoin.
+        this._lastSyncPlayMessageAt = Date.now();
+        this._stalenessTimer = setInterval(() => this._checkSyncPlayChannel(), 20000);
+
         Events.on(this.timeSyncCore, 'time-sync-server-update', (event, timeOffset, ping) => {
             // Report ping back to server.
             if (this.isSyncPlayEnabled()) {
@@ -70,12 +75,86 @@ class Manager {
     }
 
     /**
+     * Checks whether the SyncPlay channel went silent (dropped websocket) and
+     * transparently rejoins the group if the session is still a member.
+     */
+    _checkSyncPlayChannel() {
+        if (!this.isSyncPlayEnabled()) {
+            return;
+        }
+
+        // Three missed heartbeats (interval is 30 seconds server-side).
+        const StaleAfterMillis = 90000;
+        if (Date.now() - this._lastSyncPlayMessageAt > StaleAfterMillis) {
+            console.warn('[SyncPlay] no messages from the server for a while, trying to rejoin the group.');
+            this.rejoinAfterConnectionDrop();
+        }
+    }
+
+    /**
+     * Re-syncs this session with the group after a websocket drop: re-checks
+     * membership and rejoins if still a member, otherwise disables SyncPlay.
+     * Uses REST, which does not depend on the dropped websocket.
+     */
+    rejoinAfterConnectionDrop() {
+        if (this._rejoinInFlight || !this.isSyncPlayEnabled()) {
+            return;
+        }
+
+        this._rejoinInFlight = true;
+
+        const apiClient = this.getApiClient();
+        const groupInfo = this.groupInfo;
+        apiClient.getSyncPlayGroups().then(response => {
+            return response.json();
+        }).then(groups => {
+            const ownGroup = groups.find(group => group.IsMember);
+            if (ownGroup && groupInfo && ownGroup.GroupId === groupInfo.GroupId) {
+                console.debug('[SyncPlay] rejoining group', ownGroup.GroupId);
+                apiClient.joinSyncPlayGroup({
+                    GroupId: ownGroup.GroupId
+                });
+            } else if (ownGroup) {
+                console.warn('[SyncPlay] membership moved to group', ownGroup.GroupId);
+                this.disableSyncPlay(false);
+                apiClient.joinSyncPlayGroup({
+                    GroupId: ownGroup.GroupId
+                });
+            } else {
+                console.warn('[SyncPlay] no longer a member of any group.');
+                this.disableSyncPlay(true);
+            }
+
+            this.timeSyncCore.forceUpdate();
+        }).catch(error => {
+            console.warn('[SyncPlay] rejoin attempt failed:', error);
+        }).finally(() => {
+            this._rejoinInFlight = false;
+            this._lastSyncPlayMessageAt = Date.now();
+        });
+    }
+
+    /**
      * Update active ApiClient.
      * @param {ApiClient|undefined} apiClient The ApiClient.
      */
     updateApiClient(apiClient) {
         if (!apiClient) {
             throw new Error('ApiClient is null!');
+        }
+
+        if (this.apiClient !== apiClient) {
+            // React to the application-level websocket dropping: the socket
+            // itself reconnects inside the ApiClient, but any state missed
+            // while it was down has to be recovered by rejoining.
+            Events.off(this.apiClient ?? apiClient, 'websocketclose', this._onWebsocketClose);
+            this._onWebsocketClose = () => {
+                if (this.isSyncPlayEnabled()) {
+                    console.warn('[SyncPlay] websocket closed, rejoining to resync.');
+                    this.rejoinAfterConnectionDrop();
+                }
+            };
+            Events.on(apiClient, 'websocketclose', this._onWebsocketClose);
         }
 
         this.apiClient = apiClient;
@@ -189,7 +268,13 @@ class Manager {
      */
     processGroupUpdate(cmd, apiClient) {
         console.debug('[SyncPlay.Manager] processGroupUpdate:', cmd);
+        this._lastSyncPlayMessageAt = Date.now();
         switch (cmd.Type) {
+            case 'Heartbeat':
+                // Liveness signal from the server; a fresh time measurement
+                // doubles as a ping reply and keeps the member stats current.
+                this.timeSyncCore.forceUpdate();
+                break;
             case 'PlayQueue':
                 this.queueCore.updatePlayQueue(apiClient, cmd.Data);
                 break;
@@ -257,6 +342,7 @@ class Manager {
      */
     processCommand(cmd) {
         if (cmd === null) return;
+        this._lastSyncPlayMessageAt = Date.now();
 
         if (typeof cmd.When === 'string') {
             cmd.When = new Date(cmd.When);

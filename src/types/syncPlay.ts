@@ -49,6 +49,21 @@ export function formatTicks(ticks: number | undefined): string {
 }
 
 /**
+ * Estimates the group's current playback position from the (possibly stale)
+ * group info, advancing it while the group is playing.
+ */
+export function estimateGroupPositionTicks(group: ExtendedGroupInfoDto): number {
+    let ticks = group?.CurrentPositionTicks ?? 0;
+
+    if (group?.State === 'Playing' && group.LastUpdatedAt) {
+        const elapsedMillis = Date.now() - new Date(group.LastUpdatedAt).getTime();
+        ticks += Math.max(elapsedMillis, 0) * 10000;
+    }
+
+    return ticks;
+}
+
+/**
  * Formats group members as user@device labels, marking the requesting
  * session. Falls back to the plain participant list when per-session
  * members are not available.

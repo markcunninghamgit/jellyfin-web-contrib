@@ -56,6 +56,23 @@ export function formatTicks(ticks) {
 }
 
 /**
+ * Estimates the group's current playback position from the (possibly stale)
+ * group info, advancing it while the group is playing.
+ * @param {Object} groupInfo The group information.
+ * @returns {number} The estimated position, in ticks.
+ */
+export function estimateGroupPositionTicks(groupInfo) {
+    let ticks = groupInfo?.CurrentPositionTicks ?? 0;
+
+    if (groupInfo?.State === 'Playing' && groupInfo.LastUpdatedAt) {
+        const elapsedMillis = Date.now() - new Date(groupInfo.LastUpdatedAt).getTime();
+        ticks += Math.max(elapsedMillis, 0) * TicksPerMillisecond;
+    }
+
+    return ticks;
+}
+
+/**
  * Localizes a group state name (Idle, Waiting, Playing, Paused).
  * @param {string} state The group state.
  * @returns {string} The localized state name.

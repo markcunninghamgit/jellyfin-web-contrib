@@ -6,7 +6,7 @@ import React, { useEffect, useState } from 'react';
 import { useSyncPlay } from 'apps/modern/features/syncPlay/hooks/useSyncPlay';
 import globalize from 'lib/globalize';
 import Events from 'utils/events';
-import { formatGroupMembers, formatTicks, type ExtendedGroupInfoDto } from 'types/syncPlay';
+import { estimateGroupPositionTicks, formatGroupMembers, formatTicks, type ExtendedGroupInfoDto } from 'types/syncPlay';
 
 const formatGroupStateLocalized = (state: string | undefined) => {
     switch (state) {
@@ -49,16 +49,31 @@ const GroupBanner: React.FC = () => {
         };
     }, [ syncPlay ]);
 
+    // Advance the displayed playback position once per second while playing.
+    useEffect(() => {
+        if (liveState !== 'Playing') return;
+
+        const timer = setInterval(() => setClockTick((t) => t + 1), 1000);
+        return () => clearInterval(timer);
+    }, [ liveState ]);
+
+    const [ clockTick, setClockTick ] = useState(0);
+
     if (!isActive || !currentGroup) return null;
 
     const group = currentGroup as ExtendedGroupInfoDto;
     const state = liveState || group.State;
     const media = group.PlayingItemName ?
-        `${group.PlayingItemName} (${formatTicks(group.CurrentPositionTicks ?? 0)})` :
+        `${group.PlayingItemName} (${formatTicks(estimateGroupPositionTicks(group))})` :
         globalize.translate('LabelSyncPlayNoMedia');
+
+    // clockTick forces a re-render every second while playing so the
+    // estimated position in the banner advances.
+    const clock = clockTick;
 
     return (
         <Box
+            data-syncplay-clock={clock}
             sx={{
                 display: 'flex',
                 flexDirection: 'column'

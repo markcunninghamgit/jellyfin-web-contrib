@@ -73,6 +73,11 @@ class GroupBanner {
     hide() {
         if (!this.bannerElement) return;
 
+        if (this._ticker) {
+            clearInterval(this._ticker);
+            this._ticker = null;
+        }
+
         this.bannerElement.remove();
         this.bannerElement = null;
         this.hideWaiting();
@@ -118,7 +123,7 @@ class GroupBanner {
         const stateLabel = Helper.formatGroupState(state);
 
         const media = groupInfo.PlayingItemName ?
-            `${groupInfo.PlayingItemName} (${Helper.formatTicks(groupInfo.CurrentPositionTicks)})` :
+            `${groupInfo.PlayingItemName} (${Helper.formatTicks(Helper.estimateGroupPositionTicks(groupInfo))})` :
             globalize.translate('LabelSyncPlayNoMedia');
 
         this.bannerElement.innerText = globalize.translate(
@@ -128,6 +133,24 @@ class GroupBanner {
             media,
             members
         );
+
+        this._updateTicker();
+    }
+
+    /**
+     * Starts or stops the once-per-second refresh of the live playback
+     * position in the banner.
+     */
+    _updateTicker() {
+        const state = this.groupState || this.SyncPlay?.Manager.getGroupInfo()?.State;
+        const shouldTick = this.bannerElement && state === 'Playing';
+
+        if (shouldTick && !this._ticker) {
+            this._ticker = setInterval(() => this.update(), 1000);
+        } else if (!shouldTick && this._ticker) {
+            clearInterval(this._ticker);
+            this._ticker = null;
+        }
     }
 }
 

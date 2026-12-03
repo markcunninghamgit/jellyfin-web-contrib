@@ -131,6 +131,12 @@ class PlaybackCore {
      * @param {boolean} isBuffering Whether this client is buffering or not.
      */
     async sendBufferingRequest(isBuffering = true) {
+        // Sessions that are not following group playback (e.g. playing something
+        // for themselves only) must not make the group wait for them.
+        if (!this.manager.isFollowingGroupPlayback()) {
+            return;
+        }
+
         const playerWrapper = this.manager.getPlayerWrapper();
         const currentPosition = (playerWrapper.currentTimeAsync ?
             await playerWrapper.currentTimeAsync() :

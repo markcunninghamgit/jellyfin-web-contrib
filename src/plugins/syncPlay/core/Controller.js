@@ -4,6 +4,14 @@
  */
 
 import * as Helper from './Helper';
+import actionsheet from '../../../components/actionSheet/actionSheet';
+import globalize from '../../../lib/globalize';
+
+/**
+ * Seeks smaller than this are considered personal nudges and are applied to
+ * the group without confirmation, like the stock client. Bigger asks.
+ */
+const BigSeekThresholdTicks = 30 * Helper.TicksPerMillisecond * 1000;
 
 /**
  * Class that exposes SyncPlay calls to external modules.
@@ -19,6 +27,38 @@ class Controller {
      */
     init(syncPlayManager) {
         this.manager = syncPlayManager;
+    }
+
+    /**
+     * Asks how a group-affecting action should be applied: to the group or
+     * only to this session.
+     * @param {string} title The dialog title.
+     * @param {string} text The dialog description.
+     * @param {string} groupLabel The label for the group choice.
+     * @param {string} soloLabel The label for the solo choice.
+     * @returns {Promise} Resolves with 'group', 'solo' or null when dismissed.
+     */
+    _confirmGroupAction(title, text, groupLabel, soloLabel) {
+        return actionsheet.show({
+            title,
+            text,
+            items: [
+                { id: 'group', name: groupLabel, icon: 'groups' },
+                { id: 'solo', name: soloLabel, icon: 'person' }
+            ],
+            border: true,
+            dialogClass: 'syncPlayGroupMenu'
+        }).catch(() => null);
+    }
+
+    /**
+     * Plays media for this session only, leaving the group untouched.
+     * @param {Object} options The play data.
+     */
+    _soloPlay(options) {
+        const apiClient = this.manager.getApiClient();
+        this.manager.haltGroupPlayback(apiClient);
+        this.manager.getPlayerWrapper().localPlay(options);
     }
 
     /**
@@ -58,9 +98,40 @@ class Controller {
      */
     seek(positionTicks) {
         const apiClient = this.manager.getApiClient();
-        apiClient.requestSyncPlaySeek({
-            PositionTicks: positionTicks
-        });
+
+        const groupSeek = () => {
+            apiClient.requestSyncPlaySeek({
+                PositionTicks: positionTicks
+            });
+        };
+
+        const soloSeek = () => {
+            this.manager.haltGroupPlayback(apiClient);
+            this.manager.getPlayerWrapper().localSeek(positionTicks);
+        };
+
+        // Confirm big seeks, since they move the whole group.
+        const playerWrapper = this.manager.getPlayerWrapper();
+        const currentPositionTicks = (playerWrapper.currentTime() || 0) * Helper.TicksPerMillisecond;
+        const deltaTicks = Math.abs(positionTicks - currentPositionTicks);
+        if (this.manager.isSyncPlayEnabled() && deltaTicks >= BigSeekThresholdTicks) {
+            const groupInfo = this.manager.getGroupInfo();
+            this._confirmGroupAction(
+                globalize.translate('LabelSyncPlayConfirmSeekTitle', groupInfo.GroupName),
+                globalize.translate('LabelSyncPlayConfirmSeekText'),
+                globalize.translate('LabelSyncPlaySeekForGroup'),
+                globalize.translate('LabelSyncPlaySeekForSelf')
+            ).then((choice) => {
+                if (choice === 'group') {
+                    groupSeek();
+                } else if (choice === 'solo') {
+                    soloSeek();
+                }
+            });
+            return;
+        }
+
+        groupSeek();
     }
 
     /**
@@ -78,15 +149,38 @@ class Controller {
             });
         };
 
-        if (options.items) {
-            return Helper.translateItemsForPlayback(apiClient, options.items, options).then(sendPlayRequest);
-        } else {
-            return Helper.getItemsForPlayback(apiClient, {
-                Ids: options.ids.join(',')
-            }).then(function (result) {
-                return Helper.translateItemsForPlayback(apiClient, result.Items, options).then(sendPlayRequest);
+        const buildPlayRequest = () => {
+            if (options.items) {
+                return Helper.translateItemsForPlayback(apiClient, options.items, options).then(sendPlayRequest);
+            } else {
+                return Helper.getItemsForPlayback(apiClient, {
+                    Ids: options.ids.join(',')
+                }).then(function (result) {
+                    return Helper.translateItemsForPlayback(apiClient, result.Items, options).then(sendPlayRequest);
+                });
+            }
+        };
+
+        // Playing something else replaces what the whole group is watching:
+        // ask whether to change the group or play for this session only.
+        if (this.manager.isSyncPlayEnabled()) {
+            const groupInfo = this.manager.getGroupInfo();
+            this._confirmGroupAction(
+                globalize.translate('LabelSyncPlayConfirmPlayTitle', groupInfo.GroupName),
+                globalize.translate('LabelSyncPlayConfirmPlayText'),
+                globalize.translate('LabelSyncPlayPlayForGroup'),
+                globalize.translate('LabelSyncPlayPlayForSelf')
+            ).then((choice) => {
+                if (choice === 'group') {
+                    buildPlayRequest();
+                } else if (choice === 'solo') {
+                    this._soloPlay(options);
+                }
             });
+            return;
         }
+
+        return buildPlayRequest();
     }
 
     /**

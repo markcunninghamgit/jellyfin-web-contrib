@@ -19,17 +19,20 @@ const formatGroupStateLocalized = (state: string | undefined) => {
 
 /**
  * Persistent banner shown while the session is in a SyncPlay group.
- * Mirrors the legacy groupBanner.js (plugins/syncPlay/ui).
+ * Mirrors the legacy groupBanner.js (plugins/syncPlay/ui): group line plus
+ * an amber waiting strip when the group is auto-paused for a member.
  */
 const GroupBanner: React.FC = () => {
     const { isActive, currentGroup, syncPlay } = useSyncPlay();
     const [ liveState, setLiveState ] = useState<string | undefined>();
+    const [ waitingFor, setWaitingFor ] = useState<string[] | undefined>();
 
     useEffect(() => {
         if (!syncPlay) return;
 
-        const onStateChange = (...[, state]: [unknown, string]) => {
+        const onStateChange = (...[, state, , waiting]: [unknown, string, unknown, string[]]) => {
             setLiveState(state);
+            setWaitingFor(state === 'Waiting' ? waiting : undefined);
         };
 
         const onGroupUpdate = () => {
@@ -58,41 +61,70 @@ const GroupBanner: React.FC = () => {
         <Box
             sx={{
                 display: 'flex',
-                alignItems: 'center',
-                gap: 1,
-                paddingX: 2,
-                paddingY: 0.5,
-                backgroundColor: 'primary.dark',
-                color: 'primary.contrastText'
+                flexDirection: 'column'
             }}
         >
-            <GroupsIcon fontSize='small' />
-            <Typography
-                variant='body2'
+            <Box
                 sx={{
-                    fontWeight: 600,
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
-                    whiteSpace: 'nowrap'
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 1,
+                    paddingX: 2,
+                    paddingY: 0.5,
+                    backgroundColor: 'primary.dark',
+                    color: 'primary.contrastText'
                 }}
             >
-                {group.GroupName}
-            </Typography>
-            <Typography
-                variant='body2'
-                sx={{
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
-                    whiteSpace: 'nowrap',
-                    opacity: 0.85
-                }}
-            >
-                {formatGroupStateLocalized(state)}
-                {' — '}
-                {media}
-                {' — '}
-                {formatGroupMembers(group).join(', ')}
-            </Typography>
+                <GroupsIcon fontSize='small' />
+                <Typography
+                    variant='body2'
+                    sx={{
+                        fontWeight: 600,
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        whiteSpace: 'nowrap'
+                    }}
+                >
+                    {group.GroupName}
+                </Typography>
+                <Typography
+                    variant='body2'
+                    sx={{
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        whiteSpace: 'nowrap',
+                        opacity: 0.85
+                    }}
+                >
+                    {formatGroupStateLocalized(state)}
+                    {' — '}
+                    {media}
+                    {' — '}
+                    {formatGroupMembers(group).join(', ')}
+                </Typography>
+            </Box>
+            {liveState === 'Waiting' && waitingFor && waitingFor.length > 0 && (
+                <Box
+                    sx={{
+                        paddingX: 2,
+                        paddingY: 0.5,
+                        backgroundColor: 'warning.dark',
+                        color: 'warning.contrastText'
+                    }}
+                >
+                    <Typography
+                        variant='body2'
+                        sx={{
+                            fontWeight: 600,
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                            whiteSpace: 'nowrap'
+                        }}
+                    >
+                        {globalize.translate('LabelSyncPlayWaitingFor', waitingFor.join(', '))}
+                    </Typography>
+                </Box>
+            )}
         </Box>
     );
 };

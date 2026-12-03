@@ -14,6 +14,7 @@ import * as Helper from '../core/Helper';
 import './groupBanner.scss';
 
 const BANNER_ID = 'syncplay-group-banner';
+const WAITING_ID = 'syncplay-waiting-banner';
 
 /**
  * Class that manages the SyncPlay group banner.
@@ -21,6 +22,7 @@ const BANNER_ID = 'syncplay-group-banner';
 class GroupBanner {
     constructor() {
         this.bannerElement = null;
+        this.waitingElement = null;
         this.SyncPlay = null;
         this.groupState = null;
 
@@ -48,9 +50,10 @@ class GroupBanner {
             }
         });
         Events.on(SyncPlay.Manager, 'group-update', () => this.update());
-        Events.on(SyncPlay.Manager, 'group-state-change', (_event, state) => {
+        Events.on(SyncPlay.Manager, 'group-state-change', (_event, state, _reason, waitingFor) => {
             this.groupState = state;
             this.update();
+            this.updateWaiting(state, waitingFor);
         });
     }
 
@@ -72,7 +75,36 @@ class GroupBanner {
 
         this.bannerElement.remove();
         this.bannerElement = null;
+        this.hideWaiting();
         document.body.classList.remove('syncplay-active');
+    }
+
+    /**
+     * Shows or updates the waiting strip that distinguishes a sync auto-pause
+     * from a user pause, naming the members the group is waiting on.
+     * @param {string} state The group state.
+     * @param {Array} waitingFor The members the group is waiting on.
+     */
+    updateWaiting(state, waitingFor) {
+        if (state !== 'Waiting' || !waitingFor || waitingFor.length === 0) {
+            this.hideWaiting();
+            return;
+        }
+
+        if (!this.waitingElement) {
+            this.waitingElement = document.createElement('div');
+            this.waitingElement.id = WAITING_ID;
+            (this.bannerElement.parentElement ?? document.body).appendChild(this.waitingElement);
+        }
+
+        this.waitingElement.innerText = globalize.translate('LabelSyncPlayWaitingFor', waitingFor.join(', '));
+    }
+
+    hideWaiting() {
+        if (!this.waitingElement) return;
+
+        this.waitingElement.remove();
+        this.waitingElement = null;
     }
 
     update() {

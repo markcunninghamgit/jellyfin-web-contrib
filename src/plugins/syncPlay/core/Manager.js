@@ -230,7 +230,8 @@ class Manager {
                 Events.trigger(this, 'group-update', [ cmd.Data ]);
                 break;
             case 'StateUpdate':
-                Events.trigger(this, 'group-state-update', [cmd.Data.State, cmd.Data.Reason]);
+                console.debug('[SyncPlay] state update:', cmd.Data.State, cmd.Data.Reason, cmd.Data.WaitingFor);
+                Events.trigger(this, 'group-state-update', [cmd.Data.State, cmd.Data.Reason, cmd.Data.WaitingFor]);
                 break;
             case 'GroupDoesNotExist':
                 toast(globalize.translate('MessageSyncPlayGroupDoesNotExist'));

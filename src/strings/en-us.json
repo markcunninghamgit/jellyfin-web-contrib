@@ -994,6 +994,7 @@
     "LabelSyncPlayStatePlaying": "Playing",
     "LabelSyncPlayStatePaused": "Paused",
     "LabelSyncPlayStateWaiting": "Waiting",
+    "LabelSyncPlayWaitingFor": "Waiting for {0} to catch up…",
     "LabelSyncPlayStateIdle": "Idle",
     "LabelSyncPlayConfirmPlayTitle": "Play in group '{0}'?",
     "LabelSyncPlayConfirmPlayText": "This changes what everyone in the group is watching.",

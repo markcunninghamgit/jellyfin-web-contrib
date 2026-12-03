@@ -1,10 +1,12 @@
 // Persistent banner shown while the session is in a SyncPlay group.
+// Theme-aware variant: follows the active theme's runtime palette
+// (--jf-palette-AppBar-*, the same gradient the app header uses).
 #syncplay-group-banner {
     display: block;
     width: 100%;
     padding: 0.35em 1em;
     box-sizing: border-box;
-    background: #6d4aff; // distinct from regular UI accents
+    background: var(--jf-palette-AppBar-gradient, #6d4aff);
     color: #fff;
     font-size: 0.85em;
     font-weight: 600;
@@ -17,17 +19,19 @@
 // Player chrome accent while in a group: the video OSD gains an accent edge.
 body.syncplay-active {
     #videoOsdPage .videoOsdBottom {
-        border-top: 3px solid #6d4aff;
+        border-top: 3px solid var(--jf-palette-AppBar-gradient, #6d4aff);
     }
 }
 
 // Waiting strip, shown when the group is auto-paused for a member to catch up.
+// Kept a fixed amber: there is no runtime theme variable for warning colors,
+// and the distinct "not a user pause" signal must not vary by theme.
 #syncplay-waiting-banner {
     display: block;
     width: 100%;
     padding: 0.35em 1em;
     box-sizing: border-box;
-    background: #c77d00; // amber: distinct from the group banner and from a user pause
+    background: #c77d00;
     color: #fff;
     font-size: 0.85em;
     font-weight: 600;

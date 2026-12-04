@@ -1137,6 +1137,7 @@
     "MessageSyncPlayJoinGroupDenied": "Cannot join group.",
     "MessageSyncPlayCreateGroupDenied": "Permission required to create a group.",
     "MessageSyncPlayGroupDoesNotExist": "Failed to join group because it does not exist.",
+    "MessageSyncPlayAutoResume": "Resuming playback - the group is still watching.",
     "MessageSyncPlayPlaybackPermissionRequired": "Playback permission required.",
     "MessageSyncPlayNoGroupsAvailable": "No groups available. Start playing something first.",
     "MessageSyncPlayGroupWait": "{0} is buffering…",

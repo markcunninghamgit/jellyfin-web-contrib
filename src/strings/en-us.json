@@ -1250,6 +1250,7 @@
     "MessageSyncPlayErrorMissingSession": "Failed to enable SyncPlay! Missing session.",
     "MessageSyncPlayErrorNoActivePlayer": "No active player found. SyncPlay has been disabled.",
     "MessageSyncPlayGroupDoesNotExist": "Failed to join group because it does not exist.",
+    "MessageSyncPlayAutoResume": "Resuming playback - the group is still watching.",
     "MessageSyncPlayGroupWait": "{0} is buffering…",
     "MessageSyncPlayIsDisabled": "Permission required to use SyncPlay.",
     "MessageSyncPlayJoinGroupDenied": "Cannot join group.",

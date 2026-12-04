@@ -1,6 +1,8 @@
 import { playbackManager } from 'components/playback/playbackmanager';
 import { PluginType } from 'constants/pluginType';
+import globalize from 'lib/globalize';
 import { ServerConnections } from 'lib/jellyfin-apiclient';
+import toast from 'components/toast/toast';
 import type { Plugin } from 'types/plugin';
 import Events from 'utils/events';
 
@@ -61,6 +63,28 @@ class SyncPlayPlugin implements Plugin {
             if (currentApiClient) SyncPlay.Manager.adoptExistingMembership(currentApiClient);
         });
         Events.on(ServerConnections, 'localusersignedout', () => SyncPlay.Manager.updateApiClient(ServerConnections.currentApiClient()));
+
+        // Auto-resume: when this member's media ended but the group is still
+        // playing (e.g. the queue was reset by someone else while our media
+        // had already ended), rejoin group playback instead of leaving the
+        // member stranded with no player and no indication the group moved on.
+        let lastAutoResumeAt = 0;
+        Events.on(SyncPlay.Manager, 'playbackstop', (_, stopInfo) => {
+            if (!stopInfo?.SyncPlayMediaEnded) return;
+            if (!SyncPlay.Manager.isSyncPlayEnabled()) return;
+            if (!SyncPlay.Manager.isPlaying()) return; // group ended too: nothing to resume
+            if (!SyncPlay.Manager.isFollowingGroupPlayback()) return; // deliberately halted
+            const now = Date.now();
+            if (now - lastAutoResumeAt < 30000) return; // cooldown: never loop
+            lastAutoResumeAt = now;
+
+            const currentApiClient = ServerConnections.currentApiClient();
+            if (!currentApiClient) return;
+
+            console.debug('[SyncPlay] media ended while group is still playing; resuming group playback');
+            toast(globalize.translate('MessageSyncPlayAutoResume'));
+            SyncPlay.Manager.resumeGroupPlayback(currentApiClient);
+        });
     }
 }
 

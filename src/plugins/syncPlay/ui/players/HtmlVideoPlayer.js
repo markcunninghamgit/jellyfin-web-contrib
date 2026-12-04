@@ -45,6 +45,17 @@ class HtmlVideoPlayer extends NoActivePlayer {
 
         this._onPlaybackStop = (stopInfo) => {
             self.isPlayerActive = false;
+            // Flag whether playback reached the end of the media (as opposed
+            // to a user stop, an error or switching to another item), so
+            // SyncPlay can auto-resume when the group is still playing, e.g.
+            // because someone reset the queue while our media had ended.
+            const playState = stopInfo?.PlayState ?? {};
+            const runtimeTicks = stopInfo?.NowPlayingItem?.RunTimeTicks;
+            stopInfo.SyncPlayMediaEnded = Boolean(
+                runtimeTicks
+                && playState.PositionTicks
+                && playState.PositionTicks >= runtimeTicks - 50000000 // 5 s tolerance
+            );
             self.onPlaybackStop(stopInfo);
         };
 

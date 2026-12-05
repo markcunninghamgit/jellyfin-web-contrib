@@ -99,6 +99,7 @@ class SettingsEditor {
         const { context } = this;
 
         context.querySelector('#txtConfirmSeekThreshold').value = toFloat(getSetting('confirmSeekThreshold'), 30.0);
+        context.querySelector('#chkConfirmPause').checked = getSetting('confirmPause') === 'true';
         context.querySelector('#txtExtraTimeOffset').value = this.SyncPlay?.Manager.timeSyncCore.extraTimeOffset;
         context.querySelector('#chkSyncCorrection').checked = this.SyncPlay?.Manager.playbackCore.enableSyncCorrection;
         context.querySelector('#txtMinDelaySpeedToSync').value = this.SyncPlay?.Manager.playbackCore.minDelaySpeedToSync;
@@ -125,6 +126,7 @@ class SettingsEditor {
     async saveToAppSettings() {
         const { context } = this;
 
+        const confirmPause = context.querySelector('#chkConfirmPause').checked;
         const confirmSeekThreshold = context.querySelector('#txtConfirmSeekThreshold').value;
         const extraTimeOffset = context.querySelector('#txtExtraTimeOffset').value;
         const syncCorrection = context.querySelector('#chkSyncCorrection').checked;
@@ -135,6 +137,7 @@ class SettingsEditor {
         const useSpeedToSync = context.querySelector('#chkSpeedToSync').checked;
         const useSkipToSync = context.querySelector('#chkSkipToSync').checked;
 
+        setSetting('confirmPause', confirmPause);
         setSetting('confirmSeekThreshold', confirmSeekThreshold);
         setSetting('extraTimeOffset', extraTimeOffset);
         setSetting('enableSyncCorrection', syncCorrection);

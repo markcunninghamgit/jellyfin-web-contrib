@@ -7,6 +7,7 @@ import * as Helper from './Helper';
 import { getSetting } from './Settings';
 import actionsheet from '../../../components/actionSheet/actionSheet';
 import globalize from '../../../lib/globalize';
+import toast from '../../../components/toast/toast';
 import { toFloat } from '../../../utils/string.ts';
 
 /**
@@ -18,6 +19,16 @@ import { toFloat } from '../../../utils/string.ts';
 function getBigSeekThresholdTicks() {
     const thresholdSeconds = toFloat(getSetting('confirmSeekThreshold'), 30.0);
     return thresholdSeconds * Helper.TicksPerMillisecond * 1000;
+}
+
+/**
+ * Whether pause and resume in a group open a confirmation sheet with an
+ * explicit group-vs-solo choice (SyncPlay setting 'confirmPause'). Off by
+ * default: pause and resume apply to the group immediately, matching stock
+ * Jellyfin behavior.
+ */
+function isPauseConfirmationEnabled() {
+    return getSetting('confirmPause') === 'true';
 }
 
 /**
@@ -59,6 +70,25 @@ class Controller {
     }
 
     /**
+     * Shows what a group-affecting action did, naming the group: the second
+     * guard of group-explicit UX. Shown as an ambient toast after the fact,
+     * without any extra clicks.
+     */
+    _announceGroupAction(messageKey, ...args) {
+        if (this.manager.isSyncPlayEnabled()) {
+            const groupInfo = this.manager.getGroupInfo();
+            toast(globalize.translate(messageKey, groupInfo.GroupName, ...args));
+        }
+    }
+
+    /**
+     * Shows that an action applied only to this session, not the group.
+     */
+    _announceSoloAction(messageKey, ...args) {
+        toast(globalize.translate(messageKey, ...args));
+    }
+
+    /**
      * Plays media for this session only, leaving the group untouched.
      * @param {Object} options The play data.
      */
@@ -66,6 +96,7 @@ class Controller {
         const apiClient = this.manager.getApiClient();
         this.manager.haltGroupPlayback(apiClient);
         this.manager.getPlayerWrapper().localPlay(options);
+        this._announceSoloAction('MessageSyncPlayActionPlayedSelf');
     }
 
     /**
@@ -88,13 +119,15 @@ class Controller {
 
         const groupUnpause = () => {
             apiClient.requestSyncPlayUnpause();
+            this._announceGroupAction('MessageSyncPlayActionResumedGroup');
         };
 
         const soloUnpause = () => {
             playerWrapper.localUnpause();
+            this._announceSoloAction('MessageSyncPlayActionResumedSelf');
         };
 
-        if (this.manager.isSyncPlayEnabled()) {
+        if (this.manager.isSyncPlayEnabled() && isPauseConfirmationEnabled()) {
             const groupInfo = this.manager.getGroupInfo();
             this._confirmGroupAction(
                 globalize.translate('LabelSyncPlayConfirmUnpauseTitle', groupInfo.GroupName),
@@ -126,13 +159,15 @@ class Controller {
 
             // Pause locally as well, to give the user some little control.
             playerWrapper.localPause();
+            this._announceGroupAction('MessageSyncPlayActionPausedGroup');
         };
 
         const soloPause = () => {
             playerWrapper.localPause();
+            this._announceSoloAction('MessageSyncPlayActionPausedSelf');
         };
 
-        if (this.manager.isSyncPlayEnabled()) {
+        if (this.manager.isSyncPlayEnabled() && isPauseConfirmationEnabled()) {
             const groupInfo = this.manager.getGroupInfo();
             this._confirmGroupAction(
                 globalize.translate('LabelSyncPlayConfirmPauseTitle', groupInfo.GroupName),
@@ -163,11 +198,13 @@ class Controller {
             apiClient.requestSyncPlaySeek({
                 PositionTicks: positionTicks
             });
+            this._announceGroupAction('MessageSyncPlayActionSeekGroup', Helper.formatTicks(positionTicks));
         };
 
         const soloSeek = () => {
             this.manager.haltGroupPlayback(apiClient);
             this.manager.getPlayerWrapper().localSeek(positionTicks);
+            this._announceSoloAction('MessageSyncPlayActionSeekSelf');
         };
 
         // Confirm big seeks, since they move the whole group.
@@ -232,7 +269,9 @@ class Controller {
                 globalize.translate('LabelSyncPlayPlayForSelf')
             ).then((choice) => {
                 if (choice === 'group') {
-                    buildPlayRequest();
+                    buildPlayRequest().then(() => {
+                        this._announceGroupAction('MessageSyncPlayActionPlayedGroup');
+                    });
                 } else if (choice === 'solo') {
                     this._soloPlay(options);
                 }

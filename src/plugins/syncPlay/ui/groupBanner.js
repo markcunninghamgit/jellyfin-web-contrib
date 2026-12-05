@@ -10,12 +10,14 @@ import { pluginManager } from '../../../components/pluginManager';
 import globalize from '../../../lib/globalize';
 import Events from '../../../utils/events.ts';
 import * as Helper from '../core/Helper';
+import TabCoordinator from '../core/TabCoordinator';
 import { getSetting } from '../core/Settings';
 
 import './groupBanner.scss';
 
 const BANNER_ID = 'syncplay-group-banner';
 const WAITING_ID = 'syncplay-waiting-banner';
+const OTHER_TAB_ID = 'syncplay-othertab-banner';
 
 /**
  * Class that manages the SyncPlay group banner.
@@ -26,6 +28,12 @@ class GroupBanner {
         this.waitingElement = null;
         this.SyncPlay = null;
         this.groupState = null;
+        this.otherTabElement = null;
+
+        Events.on(TabCoordinator, 'leader-state', (_event, state) => this.updateOtherTab(state));
+        Events.on(TabCoordinator, 'leadership-change', (_event, isLeader) => {
+            if (isLeader) this.hideOtherTab();
+        });
 
         Events.on(pluginManager, 'registered', (_event, plugin) => {
             if (plugin.type === PluginType.SyncPlay) {
@@ -128,6 +136,41 @@ class GroupBanner {
 
         this.waitingElement.remove();
         this.waitingElement = null;
+    }
+
+    /**
+     * Follower tabs show what the leading tab of this session is doing.
+     * @param {Object} state The leader's announced SyncPlay state.
+     */
+    updateOtherTab(state) {
+        if (layoutManager.modern || TabCoordinator.isLeader() || !state || !state.enabled) {
+            this.hideOtherTab();
+            return;
+        }
+
+        if (!this.otherTabElement) {
+            this.otherTabElement = document.createElement('div');
+            this.otherTabElement.id = OTHER_TAB_ID;
+            const header = document.querySelector('.skinHeader');
+            (header ?? document.body).appendChild(this.otherTabElement);
+        }
+
+        const media = state.playingItemName ?
+            `${state.playingItemName}` :
+            globalize.translate('LabelSyncPlayNoMedia');
+
+        this.otherTabElement.innerText = globalize.translate(
+            'LabelSyncPlayOtherTabBanner',
+            state.groupName || '',
+            media
+        );
+    }
+
+    hideOtherTab() {
+        if (!this.otherTabElement) return;
+
+        this.otherTabElement.remove();
+        this.otherTabElement = null;
     }
 
     update() {

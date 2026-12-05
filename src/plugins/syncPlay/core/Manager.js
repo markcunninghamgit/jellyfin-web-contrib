@@ -8,6 +8,7 @@ import TimeSyncCore from './timeSync/TimeSyncCore';
 import PlaybackCore from './PlaybackCore';
 import QueueCore from './QueueCore';
 import Controller from './Controller';
+import TabCoordinator from './TabCoordinator';
 import toast from '../../../components/toast/toast';
 import globalize from '../../../lib/globalize';
 import Events from '../../../utils/events.ts';
@@ -282,6 +283,13 @@ class Manager {
      * @param {Object} apiClient The ApiClient.
      */
     processGroupUpdate(cmd, apiClient) {
+        // Follower tabs of the leading tab share this session and its
+        // websockets: they must not react to group updates at all.
+        if (!TabCoordinator.isLeader()) {
+            console.debug('[SyncPlay.Manager] not the leading tab, ignoring group update:', cmd.Type);
+            return;
+        }
+
         console.debug('[SyncPlay.Manager] processGroupUpdate:', cmd);
         this._lastSyncPlayMessageAt = Date.now();
         switch (cmd.Type) {
@@ -467,6 +475,13 @@ class Manager {
             return;
         }
 
+        // Only the leading tab of this browser may adopt the session's
+        // membership; follower tabs show the leader's state instead.
+        if (!TabCoordinator.isLeader()) {
+            console.debug('[SyncPlay] another tab owns SyncPlay; skipping membership adoption.');
+            return;
+        }
+
         if (this._membershipAdopted) {
             return;
         }
@@ -569,6 +584,13 @@ class Manager {
      * @param {boolean} showMessage Display message.
      */
     enableSyncPlay(apiClient, groupInfo, showMessage = false) {
+        // The GroupJoined update reaches every websocket of the session;
+        // only the leading tab may act on it.
+        if (!TabCoordinator.isLeader()) {
+            console.warn('[SyncPlay] ignoring enable: another tab owns SyncPlay.');
+            return;
+        }
+
         if (this.isSyncPlayEnabled()) {
             if (groupInfo.GroupId === this.groupInfo.GroupId) {
                 console.debug(`SyncPlay enableSyncPlay: group ${this.groupInfo.GroupId} already joined.`);

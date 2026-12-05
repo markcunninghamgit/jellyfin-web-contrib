@@ -45,17 +45,50 @@ class SyncPlayPlugin implements Plugin {
             SyncPlay.Manager.onPlayerChange(newPlayer);
         });
 
+        // Tab leadership: all tabs of this browser are one session to the
+        // server, so only the leading tab may run SyncPlay. Start competing
+        // for the leadership lock before any SyncPlay activity; followers
+        // render the leader's announced state and can take over.
+        SyncPlay.TabCoordinator.setStateProvider(() => {
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            const groupInfo = SyncPlay.Manager.getGroupInfo() as any;
+            return {
+                enabled: SyncPlay.Manager.isSyncPlayEnabled(),
+                groupName: groupInfo?.GroupName,
+                playingItemName: groupInfo?.PlayingItemName,
+                state: groupInfo?.State,
+                isPlaying: SyncPlay.Manager.isPlaying()
+            };
+        });
+        Events.on(SyncPlay.TabCoordinator, 'leadership-change', (_, isLeader) => {
+            if (isLeader) {
+                // Adopt the session's membership (e.g. after the previous
+                // owner tab closed or abdicated); the server-side quiet
+                // restore rejoins without disturbing the group.
+                const apiClient = ServerConnections.currentApiClient();
+                if (apiClient) SyncPlay.Manager.adoptExistingMembership(apiClient);
+            } else if (SyncPlay.Manager.isSyncPlayEnabled()) {
+                console.debug('[SyncPlay] abdicated to another tab; stopping SyncPlay here');
+                SyncPlay.Manager.disableSyncPlay(false);
+            }
+        });
+        SyncPlay.TabCoordinator.init();
+
         // Start SyncPlay.
         const apiClient = ServerConnections.currentApiClient();
         if (apiClient) {
             SyncPlay.Manager.init(apiClient);
-            SyncPlay.Manager.adoptExistingMembership(apiClient);
+            if (SyncPlay.TabCoordinator.isLeader()) {
+                SyncPlay.Manager.adoptExistingMembership(apiClient);
+            }
         }
 
         // FIXME: Multiple apiClients?
         Events.on(ServerConnections, 'apiclientcreated', (_, newApiClient) => {
             SyncPlay.Manager.init(newApiClient);
-            SyncPlay.Manager.adoptExistingMembership(newApiClient);
+            if (SyncPlay.TabCoordinator.isLeader()) {
+                SyncPlay.Manager.adoptExistingMembership(newApiClient);
+            }
         });
         Events.on(ServerConnections, 'localusersignedin', () => {
             const currentApiClient = ServerConnections.currentApiClient();

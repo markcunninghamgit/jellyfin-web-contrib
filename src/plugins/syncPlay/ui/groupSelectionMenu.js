@@ -7,6 +7,7 @@ import toast from '../../../components/toast/toast';
 import actionsheet from '../../../components/actionSheet/actionSheet';
 import prompt from '../../../components/prompt/prompt';
 import * as Helper from '../core/Helper';
+import TabCoordinator from '../core/TabCoordinator';
 import globalize from '../../../lib/globalize';
 import playbackPermissionManager from './playbackPermissionManager';
 import { pluginManager } from '../../../components/pluginManager';
@@ -47,6 +48,32 @@ class GroupSelectionMenu {
      * @param {Object} apiClient - ApiClient.
      */
     showNewJoinGroupSelection(button, user, apiClient) {
+        // Follower tabs of this browser's session cannot create or join
+        // groups; offer to take over leadership from the owning tab instead.
+        if (!TabCoordinator.isLeader()) {
+            actionsheet.show({
+                title: globalize.translate('LabelSyncPlayOtherTabTakeoverTitle'),
+                text: globalize.translate('LabelSyncPlayOtherTabTakeoverText'),
+                items: [
+                    { id: 'takeover', name: globalize.translate('LabelSyncPlayTakeover'), icon: 'swap_horiz' },
+                    { id: 'cancel', name: globalize.translate('ButtonCancel'), icon: 'close' }
+                ],
+                border: true,
+                dialogClass: 'syncPlayGroupMenu'
+            }).then((choice) => {
+                if (choice === 'takeover') {
+                    TabCoordinator.requestTakeover().then(() => {
+                        this.showNewJoinGroupSelection(button, user, apiClient);
+                    }).catch(error => {
+                        console.warn('[SyncPlay] takeover failed:', error);
+                    });
+                }
+            }).catch(() => {
+                // Menu dismissed.
+            });
+            return;
+        }
+
         const policy = user.localUser ? user.localUser.Policy : {};
 
         apiClient.getSyncPlayGroups().then(function (response) {

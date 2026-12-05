@@ -35,6 +35,23 @@ body.syncplay-active.syncplay-banner-accent {
     }
 }
 
+// Follower tabs of this browser's session: the leading tab runs SyncPlay.
+// Same shape as the group banner, muted look: this tab is passive.
+#syncplay-othertab-banner {
+    display: block;
+    width: 100%;
+    padding: 0.35em 1em;
+    box-sizing: border-box;
+    background: #4a4a52;
+    color: #fff;
+    font-size: 0.85em;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    pointer-events: none;
+}
+
 // Waiting strip, shown when the group is auto-paused for a member to catch up.
 // Kept a fixed amber: there is no runtime theme variable for warning colors,
 // and the distinct "not a user pause" signal must not vary by theme.

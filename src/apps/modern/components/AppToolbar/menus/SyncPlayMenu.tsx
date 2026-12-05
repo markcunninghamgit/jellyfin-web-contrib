@@ -6,6 +6,11 @@ import PersonRemove from '@mui/icons-material/PersonRemove';
 import PlayCircle from '@mui/icons-material/PlayCircle';
 import StopCircle from '@mui/icons-material/StopCircle';
 import Tune from '@mui/icons-material/Tune';
+import Button from '@mui/material/Button';
+import Dialog from '@mui/material/Dialog';
+import DialogActions from '@mui/material/DialogActions';
+import DialogContent from '@mui/material/DialogContent';
+import DialogContentText from '@mui/material/DialogContentText';
 import Divider from '@mui/material/Divider';
 import ListItem from '@mui/material/ListItem';
 import ListItemIcon from '@mui/material/ListItemIcon';
@@ -24,6 +29,7 @@ import { useSyncPlayGroups } from 'apps/modern/features/syncPlay/hooks/api/useSy
 import { useSyncPlay } from 'apps/modern/features/syncPlay/hooks/useSyncPlay';
 import { useApi } from 'hooks/useApi';
 import globalize from 'lib/globalize';
+import TabCoordinator from 'plugins/syncPlay/core/TabCoordinator';
 
 export const ID = 'app-sync-play-menu';
 
@@ -50,6 +56,42 @@ const SyncPlayMenu: FC<SyncPlayMenuProps> = ({
 
     const [ createDialogOpen, setCreateDialogOpen ] = useState(false);
 
+    // Tab leadership: creating or joining a group requires this tab to own
+    // the session's SyncPlay; a follower gets the takeover dialog first.
+    const [ takeoverOpen, setTakeoverOpen ] = useState(false);
+    const [ takeoverAction, setTakeoverAction ] = useState<(() => void) | null>(null);
+
+    const runAsLeader = useCallback((action: () => void) => {
+        if (TabCoordinator.isLeader()) {
+            action();
+            return;
+        }
+
+        setTakeoverAction(() => action);
+        setTakeoverOpen(true);
+    }, []);
+
+    const onTakeoverCancel = useCallback(() => {
+        setTakeoverOpen(false);
+        setTakeoverAction(null);
+        onMenuClose();
+    }, [ onMenuClose ]);
+
+    const onTakeoverConfirm = useCallback(() => {
+        const action = takeoverAction;
+        setTakeoverOpen(false);
+        setTakeoverAction(null);
+        TabCoordinator.requestTakeover()
+            .then(() => {
+                action?.();
+                onMenuClose();
+            })
+            .catch(err => {
+                console.warn('[SyncPlay] takeover failed:', err);
+                onMenuClose();
+            });
+    }, [ onMenuClose, takeoverAction ]);
+
     const onGroupAddClick = useCallback(() => {
         setCreateDialogOpen(true);
     }, []);
@@ -59,14 +101,16 @@ const SyncPlayMenu: FC<SyncPlayMenuProps> = ({
     }, []);
 
     const onCreateDialogCreate = useCallback((groupName: string) => {
-        createSyncPlayGroup.mutate({
-            newGroupRequestDto: {
-                GroupName: groupName
-            }
-        }, {
-            onSettled: onMenuClose
+        runAsLeader(() => {
+            createSyncPlayGroup.mutate({
+                newGroupRequestDto: {
+                    GroupName: groupName
+                }
+            }, {
+                onSettled: onMenuClose
+            });
         });
-    }, [ createSyncPlayGroup, onMenuClose ]);
+    }, [ createSyncPlayGroup, onMenuClose, runAsLeader ]);
 
     const onGroupLeaveClick = useCallback(() => {
         leaveSyncPlayGroup.mutate(undefined, {
@@ -75,14 +119,16 @@ const SyncPlayMenu: FC<SyncPlayMenuProps> = ({
     }, [ leaveSyncPlayGroup, onMenuClose ]);
 
     const onGroupJoinClick = useCallback((GroupId: string) => {
-        joinSyncPlayGroup.mutate({
-            joinGroupRequestDto: {
-                GroupId
-            }
-        }, {
-            onSettled: onMenuClose
+        runAsLeader(() => {
+            joinSyncPlayGroup.mutate({
+                joinGroupRequestDto: {
+                    GroupId
+                }
+            }, {
+                onSettled: onMenuClose
+            });
         });
-    }, [ joinSyncPlayGroup, onMenuClose ]);
+    }, [ joinSyncPlayGroup, onMenuClose, runAsLeader ]);
 
     const onGroupSettingsClick = useCallback(async () => {
         if (!syncPlay) return;
@@ -261,6 +307,28 @@ const SyncPlayMenu: FC<SyncPlayMenuProps> = ({
                 onCreate={onCreateDialogCreate}
                 userName={user?.Name}
             />
+            <Dialog
+                open={takeoverOpen}
+                onClose={onTakeoverCancel}
+                fullWidth
+                maxWidth='xs'
+            >
+                <DialogContent>
+                    <DialogContentText>
+                        {globalize.translate('LabelSyncPlayOtherTabTakeoverTitle')}
+                        <br />
+                        {globalize.translate('LabelSyncPlayOtherTabTakeoverText')}
+                    </DialogContentText>
+                </DialogContent>
+                <DialogActions>
+                    <Button onClick={onTakeoverCancel}>
+                        {globalize.translate('ButtonCancel')}
+                    </Button>
+                    <Button onClick={onTakeoverConfirm}>
+                        {globalize.translate('LabelSyncPlayTakeover')}
+                    </Button>
+                </DialogActions>
+            </Dialog>
         </>
     );
 };

@@ -512,6 +512,23 @@ class Manager {
                     ...groupInfo,
                     LastUpdatedAt: new Date(groupInfo.LastUpdatedAt)
                 }, false);
+
+                // The quiet-restore queue update can race the enable and get
+                // dropped while SyncPlay is not ready yet; playback commands
+                // with no active player are dropped too, so the adopted
+                // session could sit idle while the group plays. If that
+                // happens, start playback explicitly.
+                setTimeout(() => {
+                    if (!this.isSyncPlayEnabled() || !this.isFollowingGroupPlayback()) {
+                        return;
+                    }
+
+                    const info = this.getGroupInfo();
+                    if (info?.State === 'Playing' && !this.isPlaybackActive()) {
+                        console.debug('[SyncPlay] adopted a playing group but no playback started; resuming group playback.');
+                        this.resumeGroupPlayback(client);
+                    }
+                }, 5000);
             };
 
             const ownGroup = groups.find(group => group.IsMember);

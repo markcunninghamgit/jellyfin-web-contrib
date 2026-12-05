@@ -100,6 +100,7 @@ class SettingsEditor {
 
         context.querySelector('#txtConfirmSeekThreshold').value = toFloat(getSetting('confirmSeekThreshold'), 30.0);
         context.querySelector('#chkConfirmPause').checked = getSetting('confirmPause') === 'true';
+        context.querySelector('#selectBannerStyle').value = getSetting('bannerStyle') || 'theme';
         context.querySelector('#txtExtraTimeOffset').value = this.SyncPlay?.Manager.timeSyncCore.extraTimeOffset;
         context.querySelector('#chkSyncCorrection').checked = this.SyncPlay?.Manager.playbackCore.enableSyncCorrection;
         context.querySelector('#txtMinDelaySpeedToSync').value = this.SyncPlay?.Manager.playbackCore.minDelaySpeedToSync;
@@ -127,6 +128,7 @@ class SettingsEditor {
         const { context } = this;
 
         const confirmPause = context.querySelector('#chkConfirmPause').checked;
+        const bannerStyle = context.querySelector('#selectBannerStyle').value;
         const confirmSeekThreshold = context.querySelector('#txtConfirmSeekThreshold').value;
         const extraTimeOffset = context.querySelector('#txtExtraTimeOffset').value;
         const syncCorrection = context.querySelector('#chkSyncCorrection').checked;
@@ -138,6 +140,7 @@ class SettingsEditor {
         const useSkipToSync = context.querySelector('#chkSkipToSync').checked;
 
         setSetting('confirmPause', confirmPause);
+        setSetting('bannerStyle', bannerStyle);
         setSetting('confirmSeekThreshold', confirmSeekThreshold);
         setSetting('extraTimeOffset', extraTimeOffset);
         setSetting('enableSyncCorrection', syncCorrection);

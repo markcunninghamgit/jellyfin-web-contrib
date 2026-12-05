@@ -10,6 +10,7 @@ import { pluginManager } from '../../../components/pluginManager';
 import globalize from '../../../lib/globalize';
 import Events from '../../../utils/events.ts';
 import * as Helper from '../core/Helper';
+import { getSetting } from '../core/Settings';
 
 import './groupBanner.scss';
 
@@ -60,28 +61,41 @@ class GroupBanner {
     show() {
         if (this.bannerElement || layoutManager.modern) return;
 
-        this.bannerElement = document.createElement('div');
-        this.bannerElement.id = BANNER_ID;
-        // Mount into the fixed page header when possible so the banner sits
-        // directly under the app's own header in every layout.
+        // bannerStyle: 'theme' (default, theme colors), 'accent' (fixed
+        // distinct purple) or 'stock' (no banner, no player accent).
+        const style = getSetting('bannerStyle') || 'theme';
         const header = document.querySelector('.skinHeader');
-        (header ?? document.body).appendChild(this.bannerElement);
-        document.body.classList.add('syncplay-active');
-        this.update();
+
+        if (style !== 'stock') {
+            this.bannerElement = document.createElement('div');
+            this.bannerElement.id = BANNER_ID;
+            // Mount into the fixed page header when possible so the banner sits
+            // directly under the app's own header in every layout.
+            (header ?? document.body).appendChild(this.bannerElement);
+            document.body.classList.add('syncplay-active');
+        }
+
+        document.body.classList.toggle('syncplay-banner-accent', style === 'accent');
+
+        if (this.bannerElement) {
+            this.update();
+        }
     }
 
     hide() {
-        if (!this.bannerElement) return;
-
         if (this._ticker) {
             clearInterval(this._ticker);
             this._ticker = null;
         }
 
-        this.bannerElement.remove();
-        this.bannerElement = null;
+        if (this.bannerElement) {
+            this.bannerElement.remove();
+            this.bannerElement = null;
+        }
+
         this.hideWaiting();
         document.body.classList.remove('syncplay-active');
+        document.body.classList.remove('syncplay-banner-accent');
     }
 
     /**
@@ -91,9 +105,9 @@ class GroupBanner {
      * @param {Array} waitingFor The members the group is waiting on.
      */
     updateWaiting(state, waitingFor) {
-        // In the modern layout this banner never mounts; without the banner
-        // element there is nowhere to attach the waiting strip.
-        if (!this.bannerElement || state !== 'Waiting' || !waitingFor || waitingFor.length === 0) {
+        // In the modern layout this banner never mounts; without the fixed
+        // header there is nowhere to attach the waiting strip.
+        if (layoutManager.modern || state !== 'Waiting' || !waitingFor || waitingFor.length === 0) {
             this.hideWaiting();
             return;
         }
@@ -101,7 +115,9 @@ class GroupBanner {
         if (!this.waitingElement) {
             this.waitingElement = document.createElement('div');
             this.waitingElement.id = WAITING_ID;
-            (this.bannerElement.parentElement ?? document.body).appendChild(this.waitingElement);
+            // Even in 'stock' banner mode the waiting strip is shown: it is
+            // the sync-pause signal, not part of the persistent banner look.
+            (this.bannerElement?.parentElement ?? document.querySelector('.skinHeader') ?? document.body).appendChild(this.waitingElement);
         }
 
         this.waitingElement.innerText = globalize.translate('LabelSyncPlayWaitingFor', waitingFor.join(', '));

@@ -1,6 +1,8 @@
 // Persistent banner shown while the session is in a SyncPlay group.
-// Theme-aware variant: follows the active theme's runtime palette
-// (--jf-palette-AppBar-*, the same gradient the app header uses).
+// Default look is theme-aware: follows the active theme's runtime palette
+// (--jf-palette-AppBar-*, the same gradient the app header uses). The
+// 'syncplay-banner-accent' body class (bannerStyle = "accent") pins the
+// banner to a fixed distinct purple that is identical on every theme.
 #syncplay-group-banner {
     display: block;
     width: 100%;
@@ -16,10 +18,20 @@
     pointer-events: none;
 }
 
+body.syncplay-banner-accent #syncplay-group-banner {
+    background: #6d4aff;
+}
+
 // Player chrome accent while in a group: the video OSD gains an accent edge.
 body.syncplay-active {
     #videoOsdPage .videoOsdBottom {
         border-top: 3px solid var(--jf-palette-AppBar-gradient, #6d4aff);
+    }
+}
+
+body.syncplay-active.syncplay-banner-accent {
+    #videoOsdPage .videoOsdBottom {
+        border-top: 3px solid #6d4aff;
     }
 }
 

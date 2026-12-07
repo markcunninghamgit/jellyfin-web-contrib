@@ -2,6 +2,7 @@ import escapeHtml from 'escape-html';
 
 import { AppFeature } from 'constants/appFeature';
 import { appHost } from '../apphost';
+import { canEditSubtitles } from '../itemHelper';
 import dialogHelper from '../dialogHelper/dialogHelper';
 import layoutManager from '../layoutManager';
 import globalize from '../../lib/globalize';
@@ -25,6 +26,44 @@ import template from './subtitleeditor.template.html';
 
 let currentItem;
 let hasChanges;
+// Subtitle stream keys -> timestamp (ms) of the render that first saw the
+// stream. null until the editor's first (baseline) render; a key seen after
+// that counts as "new" for NEW_SUBTITLE_HIGHLIGHT_MS, so re-renders within
+// the window keep the highlight (and its fading animation) alive.
+let knownSubtitleKeys = null;
+const NEW_SUBTITLE_HIGHLIGHT_MS = 60000;
+
+function getSubtitleStreamKey(s) {
+    return s.Path || s.DisplayTitle || ('index-' + s.Index);
+}
+
+function updateKnownSubtitleKeys(subs) {
+    const now = Date.now();
+
+    if (knownSubtitleKeys === null) {
+        // Baseline render: nothing is new yet.
+        knownSubtitleKeys = {};
+        subs.forEach(function (s) {
+            knownSubtitleKeys[getSubtitleStreamKey(s)] = 0;
+        });
+
+        return;
+    }
+
+    subs.forEach(function (s) {
+        const key = getSubtitleStreamKey(s);
+
+        if (!(key in knownSubtitleKeys)) {
+            knownSubtitleKeys[key] = now;
+        }
+    });
+}
+
+function isNewSubtitleStream(s) {
+    const firstSeen = knownSubtitleKeys === null ? 0 : knownSubtitleKeys[getSubtitleStreamKey(s)];
+
+    return firstSeen > 0 && Date.now() - firstSeen < NEW_SUBTITLE_HIGHLIGHT_MS;
+}
 
 function downloadRemoteSubtitles(context, id) {
     const url = 'Items/' + currentItem.Id + '/RemoteSearch/Subtitles/' + id;
@@ -38,9 +77,13 @@ function downloadRemoteSubtitles(context, id) {
     }).then(function () {
         hasChanges = true;
 
-        toast(globalize.translate('MessageDownloadQueued'));
+        toast(globalize.translate('MessageDownloadingSubtitles'));
 
         focusManager.autoFocus(context);
+    }).catch(function () {
+        loading.hide();
+
+        toast(globalize.translate('ErrorDownloadingSubtitles'));
     });
 }
 
@@ -69,7 +112,11 @@ function deleteLocalSubtitle(context, index) {
 
         }).then(function () {
             hasChanges = true;
-            reload(context, apiClient, itemId);
+            reload(context, apiClient, itemId, 10);
+        }).catch(function () {
+            loading.hide();
+
+            toast(globalize.translate('ErrorDefault'));
         });
     });
 }
@@ -80,6 +127,8 @@ function fillSubtitleList(context, item) {
     const subs = streams.filter(function (s) {
         return s.Type === 'Subtitle';
     });
+
+    updateKnownSubtitleKeys(subs);
 
     let html = '';
 
@@ -99,6 +148,10 @@ function fillSubtitleList(context, item) {
             }
 
             className += ' listItem-noborder';
+
+            if (isNewSubtitleStream(s)) {
+                className += ' newSubtitleStream';
+            }
 
             itemHtml += '<' + tagName + ' class="' + className + '" data-index="' + s.Index + '">';
 
@@ -280,13 +333,53 @@ function searchForSubtitles(context, language) {
 
     apiClient.getJSON(url).then(function (results) {
         renderSearchResults(context, results);
+    }).catch(function () {
+        loading.hide();
+
+        toast(globalize.translate('ErrorSearchingForSubtitles'));
     });
 }
 
-function reload(context, apiClient, itemId) {
+// The item's subtitle stream set, as a comparable string.
+function subtitleStreamSignature(item) {
+    return (item.MediaStreams || [])
+        .filter(function (s) {
+            return s.Type === 'Subtitle';
+        })
+        .map(getSubtitleStreamKey)
+        .sort(function (a, b) {
+            return a.localeCompare(b);
+        })
+        .join('|');
+}
+
+// True when the item's subtitle streams differ from the last rendered set.
+// The server reports subtitle changes (SubtitleChanged push, upload/delete
+// responses) BEFORE its async metadata refresh has picked up the new stream
+// list, so a re-fetch can still describe the OLD state - callers retry
+// briefly via `retries` instead of rendering a stale no-op.
+function hasNewSubtitleInfo(item) {
+    if (knownSubtitleKeys === null) {
+        return true;
+    }
+
+    return subtitleStreamSignature(item) !== Object.keys(knownSubtitleKeys).sort(function (a, b) {
+        return a.localeCompare(b);
+    }).join('|');
+}
+
+function reload(context, apiClient, itemId, retries) {
     context.querySelector('.noSearchResults').classList.add('hide');
 
     function onGetItem(item) {
+        if (retries > 0 && !hasNewSubtitleInfo(item)) {
+            setTimeout(function () {
+                reload(context, apiClient, itemId, retries - 1);
+            }, 1000);
+
+            return;
+        }
+
         currentItem = item;
 
         fillSubtitleList(context, item);
@@ -397,7 +490,7 @@ function onOpenUploadMenu(e) {
         }).then(function (hasChanged) {
             if (hasChanged) {
                 hasChanges = true;
-                reload(dialog, apiClient, currentItem.Id);
+                reload(dialog, apiClient, currentItem.Id, 10);
             }
         });
     });
@@ -405,6 +498,7 @@ function onOpenUploadMenu(e) {
 
 function showEditorInternal(itemId, serverId) {
     hasChanges = false;
+    knownSubtitleKeys = null;
 
     const apiClient = ServerConnections.getApiClient(serverId);
     return apiClient.getItem(apiClient.getCurrentUserId(), itemId).then(function (item) {
@@ -451,6 +545,25 @@ function showEditorInternal(itemId, serverId) {
         dlg.querySelector('.subtitleList').addEventListener('click', onSubtitleListClick);
         dlg.querySelector('.subtitleResults').addEventListener('click', onSubtitleResultsClick);
 
+        // Hide the remote search/download actions when the user cannot manage subtitles
+        apiClient.getCurrentUser().then(function (user) {
+            if (!canEditSubtitles(user, item)) {
+                editorContent.querySelector('.subtitleSearchSection').classList.add('hide');
+            }
+        });
+
+        // Reload the list when the server reports a subtitle change for this item
+        const onSubtitleChanged = function (message) {
+            const data = message.Data || {};
+            const changedItemId = typeof data === 'string' ? data : data.ItemId;
+
+            if (currentItem && changedItemId === currentItem.Id) {
+                hasChanges = true;
+                reload(editorContent, apiClient, currentItem.Id, 10);
+            }
+        };
+        const unsubscribeSubtitleChanged = apiClient.subscribe?.(['SubtitleChanged'], onSubtitleChanged);
+
         apiClient.getCultures().then(function (languages) {
             fillLanguages(editorContent, apiClient, languages);
         });
@@ -461,6 +574,10 @@ function showEditorInternal(itemId, serverId) {
 
         return new Promise(function (resolve, reject) {
             dlg.addEventListener('close', function () {
+                if (typeof unsubscribeSubtitleChanged === 'function') {
+                    unsubscribeSubtitleChanged();
+                }
+
                 if (layoutManager.tv) {
                     centerFocus(dlg.querySelector('.formDialogContent'), false, false);
                 }

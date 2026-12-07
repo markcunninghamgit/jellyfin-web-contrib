@@ -3664,11 +3664,19 @@ export class PlaybackManager {
         function onPlaybackPause() {
             const player = this;
             sendProgressUpdate(player, 'pause');
+            // The paused position is now reported and saved. Stop the 10s
+            // progress timer: the server persists the LAST reported position
+            // for the user, so a paused tab re-reporting a stale position
+            // would keep overwriting fresher progress from other sessions
+            // or tabs of the same user. While paused, the server keeps the
+            // session alive on its own (automated progress on check-in).
+            stopPlaybackProgressTimer(player);
         }
 
         function onPlaybackUnpause() {
             const player = this;
             sendProgressUpdate(player, 'unpause');
+            startPlaybackProgressTimer(player);
         }
 
         function onPlaybackVolumeChange() {

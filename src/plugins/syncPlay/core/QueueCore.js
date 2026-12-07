@@ -32,6 +32,10 @@ class QueueCore {
      */
     updatePlayQueue(apiClient, newPlayQueue) {
         newPlayQueue.LastUpdate = new Date(newPlayQueue.LastUpdate);
+        // When this client received the update. The server's StartPositionTicks
+        // is the group position at send time, so playback can only be
+        // estimated forward from this moment (see startPlayback).
+        newPlayQueue.ReceivedAt = Date.now();
 
         if (newPlayQueue.LastUpdate.getTime() <= this.getLastUpdateTime()) {
             console.debug('SyncPlay updatePlayQueue: ignoring old update', newPlayQueue);
@@ -220,9 +224,25 @@ class QueueCore {
             startPositionTicks = this.manager.getPlaybackCore().estimateCurrentTicks(playbackCommand.PositionTicks, playbackCommand.When);
         } else {
             // A PlayQueueUpdate is emited only on queue changes so it's less reliable for playback position syncing.
+            // The update's StartPositionTicks is the group's position at the time the
+            // server SENT it (the server already adds the elapsed play time since
+            // its last activity), and LastUpdate is the time of the last queue
+            // CHANGE, not of this update. Advancing StartPositionTicks from
+            // LastUpdate therefore counts all play time since the last queue
+            // change twice and opens playback minutes away from the group (seen
+            // in chaos campaigns as a leader-handover tab opening far from the
+            // group and dragging the saved resume position backward). Advance it
+            // only from when this client received the update, and only when the
+            // group was actually playing.
             const oldStartPositionTicks = this.getStartPositionTicks();
-            const lastQueueUpdateDate = this.getLastUpdate();
-            startPositionTicks = this.manager.getPlaybackCore().estimateCurrentTicks(oldStartPositionTicks, lastQueueUpdateDate);
+            const receivedAt = this.lastPlayQueueUpdate ? this.lastPlayQueueUpdate.ReceivedAt : null;
+            const wasPlaying = this.lastPlayQueueUpdate ? this.lastPlayQueueUpdate.IsPlaying : false;
+            if (wasPlaying && receivedAt) {
+                startPositionTicks = oldStartPositionTicks
+                    + (Date.now() - receivedAt) * Helper.TicksPerMillisecond;
+            } else {
+                startPositionTicks = oldStartPositionTicks;
+            }
         }
 
         const serverId = apiClient.serverInfo().Id;

@@ -5,6 +5,7 @@ import Screenfull from 'screenfull';
 import { useCustomSubtitles } from 'apps/legacy/features/playback/utils/subtitleStyles';
 import subtitleAppearanceHelper from 'components/subtitlesettings/subtitleappearancehelper';
 import { AppFeature } from 'constants/appFeature';
+import toast from '../../components/toast/toast';
 import { PluginType } from 'constants/pluginType';
 import { ServerConnections } from 'lib/jellyfin-apiclient';
 import { currentSettings as userSettings } from 'scripts/settings/userSettings';
@@ -1347,7 +1348,7 @@ export class HtmlVideoPlayer {
             const response = await fetch(getTextTrackUrl(track, item, '.js'));
 
             if (!response.ok) {
-                throw new Error(response);
+                throw new Error(`HTTP ${response.status} fetching subtitles`);
             }
 
             return response.json();
@@ -1700,6 +1701,14 @@ export class HtmlVideoPlayer {
             }
 
             trackElement.mode = 'showing';
+        }).catch(error => {
+            // e.g. the subtitle was deleted between menu render and selection:
+            // the server answers 404. Keep playback running, disable the
+            // half-initialized track and tell the user - do not leave an
+            // unhandled rejection that silently kills the track.
+            console.error('[htmlVideoPlayer] error loading subtitle track', error);
+            trackElement.mode = 'disabled';
+            toast(globalize.translate('ErrorDefault'));
         });
     }
 
